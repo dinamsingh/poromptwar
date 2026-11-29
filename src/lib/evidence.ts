@@ -142,7 +142,9 @@ async function extractWithGroq(text: string): Promise<Evidence> {
   return validateEvidence(JSON.parse(value), text);
 }
 export async function extractEvidence(text: string): Promise<Evidence> {
-  if (process.env.GROQ_API_KEY && !process.env.OPENAI_API_KEY) {
+  // Owner decision 29 Nov 2026: Groq is the only live model provider.
+  // The OpenAI path below stays as code but is not used while a Groq key is set.
+  if (process.env.GROQ_API_KEY) {
     try {
       return await extractWithGroq(text);
     } catch {
