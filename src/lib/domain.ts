@@ -380,7 +380,9 @@ export function view(s: State) {
     role: s.role,
     scenarioId: s.id,
     mode: "Fictional demo data",
-    aiConfigured: Boolean(process.env.OPENAI_API_KEY),
+    aiConfigured: Boolean(
+      process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY,
+    ),
   };
   if (["recruiter", "other-recruiter"].includes(s.role))
     return {
