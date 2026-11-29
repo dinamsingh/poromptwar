@@ -4,15 +4,15 @@
 
 Production upgrade in progress: [operator setup and required access](docs/PRODUCTION-SETUP.md). A gated Supabase session/account foundation, approved company-onboarding database rules and Cloudflare Workers packaging/shared demo persistence are implemented. Workers build and local runtime journeys pass; private document/product routes remain closed pending further implementation and live service tests.
 
-**[Open public demo](https://participants-football-prostate-assured.trycloudflare.com)** · **[Public repository](https://github.com/dinamsingh/poromptwar)**
+**[Public repository](https://github.com/dinamsingh/poromptwar)** — all 62 files published 29 Nov 2026 (text commit `fa239c40`, fixture PDFs `691bc07` / `d8b203a`).
 
-**Source publication pending:** this public GitHub repository exists, but push authentication is unavailable on this host. The implementation is committed locally; authenticate GitHub and run `git push -u origin main`.
+**Live demo:** Cloudflare Workers deployment in progress. The four Supabase migrations were applied to the live `promptwar` project on 29 Nov 2026 (16 tables + private `offer-documents` bucket); the Workers deploy is pending a scoped Cloudflare API token and Supabase runtime secrets. The demo URL will be added here once it is verified working. The previous temporary tunnel link is dead and has been removed — do not use it.
 
 Fictional demo data. Click **Try demo → Verify original** for Asha’s issuer-bound ₹12 LPA receipt. Switch to **Recruiter**, use Asha’s request code, request access; **Candidate** grants only CTC. Recruiter’s actual JSON contains only CTC and INR/year units. Revoke, read again: **Consent required**, no salary fields. Upload the **changed copy → Reviewer → Extract** to compare ₹18 LPA with ₹12 LPA and the ₹6 LPA difference, including exact PDF quotes.
 
-**Current deployment is a temporary public tunnel**, dependent on this host. The app is synthetic-only: no real candidate uploads or live company powers. **No model key is configured**; the current discrepancy demonstration uses explicitly labeled local text extraction for manual review. The real server-side model path exists but its live call is blocked. Supabase migration/RLS tests are supplied; the running demo uses persistent SQLite, not a connected Supabase project. Authenticated onboarding, live issuance and organization approval are not shipped. Private routes return 503 even if Supabase keys are added.
+**Current deployment is a Cloudflare Workers app in progress**, dependent on the deploy in the paragraph above. The app is synthetic-only: no real candidate uploads or live company powers. **No model key is configured**; the current discrepancy demonstration uses explicitly labeled local text extraction for manual review. The real server-side model path exists but its live call is blocked. Supabase migrations are applied to the live `promptwar` project (29 Nov 2026); the Workers runtime uses the Supabase demo store, while local development still uses persistent SQLite. Authenticated onboarding, live issuance and organization approval are not shipped. Private routes return 503 even if Supabase keys are added.
 
-[Full 90-second script and submission copy](docs/SUBMISSION.md) · [Actual check results and limitations](docs/VERIFICATION.md)
+[Full 90-second script and submission copy](docs/SUBMISSION.md) · [Prompt log (Codex + Muse)](promptlog.md) · [Actual check results and limitations](docs/VERIFICATION.md)
 
 ## Run and verify
 
