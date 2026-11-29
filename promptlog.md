@@ -112,3 +112,11 @@ no live model call have been involved at any point in this log: the
 server-side OpenAI Responses integration exists in `src/lib/evidence.ts`
 but no key was ever configured, so extraction in the demo is explicitly
 labelled local text / manual review.
+
+## 29 Nov 2026 — Muse continuation (deploy + live verification)
+
+- Groq-only decision by the participant: AI extraction uses Groq, not OpenAI. `src/lib/evidence.ts` was adapted to call Groq's OpenAI-compatible chat completions endpoint when `GROQ_API_KEY` is set (Groq takes priority); the OpenAI Responses path stays in code but is unused then. Default model corrected live from `llama-3.3-70b-versatile` (no longer exists) to `openai/gpt-oss-120b`.
+- Live Groq check passed the same day: both synthetic PDFs extracted via Groq and passed the app's strict `validateEvidence` — original CTC ₹12,00,000 (fixed ₹10,00,000 + variable ₹2,00,000), copy CTC ₹18,00,000 (fixed ₹16,00,000 + variable ₹2,00,000), source "Live AI" both. This supersedes the earlier "no live model call" statement above for the local run only.
+- Deployed to Cloudflare Workers at https://offertrust.singhdindayal394.workers.dev (one app, frontend + backend). `APP_ORIGIN`/`AUTH_SITE_URL` set to the Workers URL. Supabase publishable + service-role keys set as Worker secrets; the four migrations were already applied to the live `promptwar` Supabase project (16 tables + private `offer-documents` bucket).
+- Full 90-second judge flow verified live on the deployed demo, all steps passed: Try demo → Verify original ₹12,00,000 (exact SHA-256 match) → CTC-only consent grant, recruiter read shows only status + CTC → revoke, read denied → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation confirmed, appeal filed, second case dismissed.
+- Note: no model key is configured on the deployed Worker, so its Reviewer extraction honestly shows local text extraction labelled as not a live AI result. The Groq live-AI proof above was run against the same code and PDFs locally, not on the deployed Worker.

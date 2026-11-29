@@ -2,7 +2,7 @@
 
 Repository: https://github.com/dinamsingh/poromptwar — all 62 files published 29 Nov 2026 (text commit `fa239c40`, fixture PDFs `691bc07` / `d8b203a`).
 
-Live demo: Cloudflare Workers deployment in progress; the previous temporary tunnel link is dead and must not be submitted. Add the verified Workers URL here before submitting. Hack2skill submission is intentionally left to the participant.
+Live demo: https://offertrust.singhdindayal394.workers.dev — verified working on 29 Nov 2026 (full 90-second judge flow passed end to end; see README.md). Hack2skill submission is intentionally left to the participant.
 
 ## 90-second judge path
 
