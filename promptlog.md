@@ -82,6 +82,17 @@ signup as the launch scope. Private document/product routes remain closed
 - **This file + README/SUBMISSION fixes (29 Nov):** this prompt log
   created; stale "publication pending" wording and the dead temporary
   tunnel demo link removed from `README.md` and `docs/SUBMISSION.md`.
+- **Groq adapter (29 Nov, owner decision: Groq only for AI):** the
+  OpenAI Responses call in `src/lib/evidence.ts` cannot take a Groq key
+  directly (different endpoint and response format), so a Groq
+  chat-completions branch was added (`api.groq.com/openai/v1/chat/completions`,
+  `llama-3.3-70b-versatile` default, temperature 0, JSON object mode),
+  reusing the same strict `validateEvidence`. Groq takes priority when a
+  Groq key is set; the OpenAI path stays in code but is not used then.
+  `scripts/check-ai.ts` accepts either key. Verified: typecheck, lint,
+  format, build, 16/16 tests; a fake Groq key falls back to local text
+  with no false "Live AI" claim. A live Groq call still needs a real key
+  (secure entry pending).
 
 ## 5. AI tools used
 
