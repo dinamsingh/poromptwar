@@ -1,0 +1,98 @@
+# OfferTrust
+
+**Continuing with Muse? Start with [MUSE-HANDOFF.md](MUSE-HANDOFF.md)** for the complete implementation state, final owner decisions, test evidence, blockers and ordered remaining work.
+
+Production upgrade in progress: [operator setup and required access](docs/PRODUCTION-SETUP.md). A gated Supabase session/account foundation, approved company-onboarding database rules and Cloudflare Workers packaging/shared demo persistence are implemented. Workers build and local runtime journeys pass; private document/product routes remain closed pending further implementation and live service tests.
+
+**[Open public demo](https://participants-football-prostate-assured.trycloudflare.com)** · **[Public repository](https://github.com/dinamsingh/poromptwar)**
+
+**Source publication pending:** this public GitHub repository exists, but push authentication is unavailable on this host. The implementation is committed locally; authenticate GitHub and run `git push -u origin main`.
+
+Fictional demo data. Click **Try demo → Verify original** for Asha’s issuer-bound ₹12 LPA receipt. Switch to **Recruiter**, use Asha’s request code, request access; **Candidate** grants only CTC. Recruiter’s actual JSON contains only CTC and INR/year units. Revoke, read again: **Consent required**, no salary fields. Upload the **changed copy → Reviewer → Extract** to compare ₹18 LPA with ₹12 LPA and the ₹6 LPA difference, including exact PDF quotes.
+
+**Current deployment is a temporary public tunnel**, dependent on this host. The app is synthetic-only: no real candidate uploads or live company powers. **No model key is configured**; the current discrepancy demonstration uses explicitly labeled local text extraction for manual review. The real server-side model path exists but its live call is blocked. Supabase migration/RLS tests are supplied; the running demo uses persistent SQLite, not a connected Supabase project. Authenticated onboarding, live issuance and organization approval are not shipped. Private routes return 503 even if Supabase keys are added.
+
+[Full 90-second script and submission copy](docs/SUBMISSION.md) · [Actual check results and limitations](docs/VERIFICATION.md)
+
+## Run and verify
+
+Requires Node **24 LTS**, npm and a writable persistent disk. No external credentials are needed for the synthetic demo.
+
+```bash
+npm ci
+cp .env.example .env.local
+# Set APP_ORIGIN to the exact browser origin, e.g. http://localhost:3000.
+npm run build
+npm start
+```
+
+In a second terminal, against that actual server:
+
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+
+`npm test` includes actual HTTP route tests, domain/PDF tests and PostgreSQL RLS/RPC integration through PGlite. It needs the app running at `http://localhost:3000`. Use `TEST_URL=https://your-origin npm test` / `npm run test:e2e` for another deployment, with that origin in `APP_ORIGIN`.
+
+## Configure real generative extraction
+
+Set `OPENAI_API_KEY` privately in `.env.local` or the server’s secret manager. Do not paste it into chat or commit it. Optional `OPENAI_MODEL=gpt-4.1-mini`; `AI_GLOBAL_DAILY_LIMIT=100`. Restart the app after changing environment variables.
+
+```bash
+npm run ai:check
+```
+
+This sends only the compensation lines of both synthetic PDFs to OpenAI’s Responses API, requests strict structured output, validates the exact quotes and numeric support, and prints explicitly fictional evidence. It exits 2 for an absent key and 1 if no valid live model result is accepted. No fixture answer or `expected.json` is used as model output. `store: false`, no model tools, 18-second request timeout, six extractions per scenario, and a shared daily cap. A missing key, timeout or invalid quote yields a usable, truthfully labeled manual-review result. No model can verify an issuer, sanction a subject or edit the official compensation.
+
+Model integration follows the [official Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) and [structured output documentation](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses). Live provider behavior remains unverified until a credentialed run succeeds.
+
+## Persistence and authorization
+
+- Next.js App Router + TypeScript; one Node application. SQLite in `DATA_DIR` (default `.data`) holds fictional scenarios, database-backed shared limits, audit histories and a receipt uniqueness index. No user data API or database port is exposed.
+- A cryptographically random HttpOnly, SameSite cookie is hashed before lookup. A role selector only changes a persona inside that visitor’s synthetic scenario. It never confers a live role. Two visitors have different offer IDs, requests, grants and cases. Restart creates a new scenario only for that visitor. Scenarios expire after seven days; old rows are cleaned on new scenario creation.
+- Role-specific server projections exclude the entire offer record from recruiter responses. Every scoped read rechecks named recipient, fields, expiry and offer validity. Sensitive responses are private/no-store. Browser state is in memory only; no compensation in localStorage, URLs or shared caches.
+- SHA-256 is calculated from actual bytes for both issuer master and submitted files. Approved issuer/HR, candidate, reference, validity and hash must all match. Retries serialize inside a database transaction; a unique constraint on scenario + candidate + reference + digest backs the one-receipt rule. No file is persisted before an invalid write: demo uploads can only be the exact bundled synthetic fixtures.
+- Uploads require extension, MIME, signature, parser validity and <=3 MiB. Streaming body reads are bounded even without Content-Length. PDFs are <=10 pages / 50,000 extracted characters; only approved fixture hashes reach the parser. AI input is <=4,000 compensation characters.
+- `/api/document/:id` checks session, scenario and role for each download. A recruiter cannot download it, even with salary consent. Public `/samples` assets are deliberately fictional and are not private originals from a live user.
+- Consent expiry is checked at read time. Revocation stops future disclosures; it cannot retract information already viewed or copied.
+- Investigation, confirmation, restriction and appeal are separate states. Confirmation needs private submitted-document evidence and a reason. Overturning lifts the restricted entry and retains prior decisions. A changed hash alone is never fraud.
+- Only predefined aggregate groups with >=5 distinct synthetic candidates leave the analytics API. Five is a demo threshold, not a general privacy guarantee.
+
+## Supabase groundwork / genuine-data boundary
+
+`supabase/migrations/202611290001_offertrust.sql` models profiles, organizations, approved memberships, issuer records, submissions, requests, grants, reports, appeals, restricted entries and audit events with foreign keys, indexes and RLS. Ordinary Supabase registration creates a candidate profile through an Auth trigger. Recruiters have no direct offer-table access; the security-definer disclosure RPC only returns allowed fields, checks revocation/expiry and writes an audit event. Direct table writes and audit forgery are denied. A restrictive private-bucket policy prevents broad existing policies from making offer PDFs client-readable.
+
+For a new development Supabase project, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and server-only `SUPABASE_SERVICE_ROLE_KEY`, link the Supabase CLI and apply:
+
+```bash
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+```
+
+**This is schema groundwork, not an enabled private product.** Adding keys does not open `/api/private`. Live Auth UI/session integration, organization approval, issuer creation, arbitrary private PDF upload/streaming and storage cleanup need implementation plus real Supabase testing before genuine data is admitted. The existing schema is tested in a local PostgreSQL engine; deployed Supabase Auth/Storage/RLS checks are unrun. Do not deploy this as a service for real candidate data.
+
+## Stable deployment
+
+The current tunnel URL is checked, but is not durable hosting. Deploy the included Docker image on a persistent Node host/VPS, attach the volume and use an HTTPS reverse proxy. Serverless ephemeral filesystems and multiple replicas with separate SQLite files are unsupported. Database-backed rate limits are shared by all workers using the same file, not by disconnected replicas.
+
+```bash
+# Set APP_ORIGIN=https://your-stable-domain in an uncommitted .env file.
+# Set OPENAI_API_KEY there only if enabling real model extraction.
+docker compose up --build -d
+curl https://your-stable-domain/api/health
+TEST_URL=https://your-stable-domain npm test
+TEST_URL=https://your-stable-domain npm run test:e2e
+```
+
+Keep the Docker port bound to loopback; terminate HTTPS in your reverse proxy. Origin validation uses an exact allowlist in `APP_ORIGIN` (comma-separated for explicitly configured multiple origins), never an arbitrary forwarded-host header. An origin change needs runtime configuration and restart, not an authorization bypass.
+
+## AI-assisted build record
+
+Codex read the complete supplied prompt and kit. The implementation prompt emphasized server allowlists and evidence-backed extraction rather than hiding React fields. The first tests found a proxy-origin mismatch and a legacy PDF parser/runtime failure; the fix used configured exact origins and current PDF.js, followed by passing HTTP/browser checks. The extraction instruction was refined to require the field label as well as the INR amount in every exact quote; code rejects unsupported figures. `fixtures/expected.json` is consumed only by tests. All sample people and companies are fictional.
+
+See [verification evidence](docs/VERIFICATION.md) for pass/blocked distinctions and remaining hardening work. Final Hack2skill submission is the participant’s responsibility; no submission was made by the agent.

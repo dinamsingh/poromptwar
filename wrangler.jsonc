@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "offertrust",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "vars": {
+    "DEMO_STORE_BACKEND": "supabase",
+    "SUPABASE_URL": "https://nerctqankzazczgpiaae.supabase.co",
+    "PRIVATE_AUTH_ENABLED": "false",
+    "PRIVATE_SIGNUP_ENABLED": "false",
+  },
+  "observability": { "enabled": false },
+}

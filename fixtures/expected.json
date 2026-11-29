@@ -1,0 +1,28 @@
+{
+  "synthetic_demo": true,
+  "offer_ref": "OT-DEMO-1042",
+  "issuer": "Neem Labs",
+  "candidate": "Asha (demo)",
+  "role": "Software Engineer",
+  "files": [
+    {
+      "file": "issuer-original.pdf",
+      "purpose": "reference",
+      "sha256": "d9622e4ec119e15f192fb7bd2074511d9be0af5cb585ce07939feff05d24fa0d",
+      "ctc_inr_per_year": 1200000,
+      "fixed_inr_per_year": 1000000,
+      "variable_inr_per_year": 200000,
+      "expected": "Verified on exact match to the authorized issuer record for this candidate."
+    },
+    {
+      "file": "candidate-copy.pdf",
+      "purpose": "candidate-submission",
+      "sha256": "fe57f32a757fb29e6e4733fb3694ac5c408558082992ec9d0d7c4176fcd892e6",
+      "ctc_inr_per_year": 1800000,
+      "fixed_inr_per_year": 1600000,
+      "variable_inr_per_year": 200000,
+      "expected": "Pending Verification. Show a discrepancy to the assigned reviewer."
+    }
+  ],
+  "repeat_test": "Upload the original twice as the same candidate. One submission, same receipt, no fraud decision."
+}
