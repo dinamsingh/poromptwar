@@ -8,6 +8,8 @@
   "vars": {
     "DEMO_STORE_BACKEND": "supabase",
     "SUPABASE_URL": "https://nerctqankzazczgpiaae.supabase.co",
+    "APP_ORIGIN": "https://offertrust.singhdindayal394.workers.dev",
+    "AUTH_SITE_URL": "https://offertrust.singhdindayal394.workers.dev",
     "PRIVATE_AUTH_ENABLED": "false",
     "PRIVATE_SIGNUP_ENABLED": "false",
   },
