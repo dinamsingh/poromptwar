@@ -39,14 +39,9 @@ async function token(req: NextRequest) {
   if (!t || !(await read(t))) throw new Denied("Start a demo first.");
   return t;
 }
+import { allowedMutationOrigin } from "@/lib/live-config";
 function csrf(req: NextRequest) {
-  const origin = req.headers.get("origin");
-  if (
-    !origin ||
-    !(process.env.APP_ORIGIN || "http://localhost:3000")
-      .split(",")
-      .includes(origin)
-  )
+  if (!allowedMutationOrigin(req.headers.get("origin")))
     throw new Denied("Request origin rejected.");
 }
 const action = z.discriminatedUnion("action", [

@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { compensationText, extractEvidence } from "../src/lib/evidence";
 async function main() {
-  if (!process.env.OPENAI_API_KEY && !process.env.GROQ_API_KEY) {
+  if (!process.env.GROQ_API_KEY) {
     console.error(
-      "BLOCKED: set OPENAI_API_KEY or GROQ_API_KEY in .env.local or server environment, never in chat.",
+      "BLOCKED: set GROQ_API_KEY in .env.local or server environment, never in chat.",
     );
     process.exit(2);
   }

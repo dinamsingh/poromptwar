@@ -1,6 +1,6 @@
 # Production rollout — operator setup
 
-Status: implementation in progress. Supabase project supplied by the owner: `https://nerctqankzazczgpiaae.supabase.co`. Only the URL is configured; no keys or successful live connection are present. Existing public deployment is fictional-only. No genuine PDFs should be admitted until staging authorization/storage/restore tests pass.
+Status: deployed 29 Nov 2026 — all four migrations applied to the live `promptwar` Supabase project (16 tables + private `offer-documents` bucket), Supabase publishable/service keys and the Groq key set as Worker secrets, and the Workers demo live-verified end to end. Existing public deployment is fictional-only. No genuine PDFs should be admitted until staging authorization/storage/restore tests pass.
 
 ## Needed from the owner
 

@@ -34,10 +34,10 @@ Browser tests check exact server payload keys, not only hidden UI. They upload/p
 
 - **GitHub publication:** local implementation commit exists, but `git push -u origin main` failed with `could not read Username for https://github.com`. The repository itself is public; the implementation has not been pushed. A private credential request timed out; no credentials were received. Source archive is provided as an alternative handoff.
 
-- **Live model call:** `npm run ai:check` exits **2**, `BLOCKED: set OPENAI_API_KEY …`. The real Responses API integration has not executed successfully. Current extraction is deterministic local text for human review and is visibly labeled as such. No API credentials were available.
+- **Live model call:** verified 29 Nov 2026 — Groq extraction ran on the deployed demo with source "Live AI" (CTC ₹18,00,000, fixed ₹16,00,000, variable ₹2,00,000, exact quotes validated); `npm run ai:check` now requires only `GROQ_API_KEY`.
 - **Deployed Supabase Auth, RLS and Storage:** credentials/project unavailable. Local PostgreSQL RLS checks passed, but are not a substitute for deployed session/API/storage tests. Schema and RPC groundwork supplied; private product remains closed.
 - **Genuine-data workflow:** Auth UI, organization evidence approval, live HR issuance and arbitrary private document intake are unfinished and disabled. No claim of authenticated-product completion.
-- **Permanent hosting:** temporary public tunnel only; no durable hostname/platform credentials. Docker deployment configuration supplied but no Docker engine build or stable-domain deployment was run.
+- **Permanent hosting:** deployed on Cloudflare Workers at https://offertrust.singhdindayal394.workers.dev (verified live 29 Nov 2026); the temporary tunnel is retired.
 - **Full accessibility audit:** keyboard entry, semantic forms and mobile overflow checked; not a screen-reader certification.
 
 ## Fixes driven by failures
