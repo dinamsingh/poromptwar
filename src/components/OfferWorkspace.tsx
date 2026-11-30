@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ScanLine,
   ShieldCheck,
+  User,
   Users,
 } from "lucide-react";
 import { AuditTimeline } from "./AuditTimeline";
@@ -34,6 +35,10 @@ export function OfferWorkspace() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [boot, setBoot] = useState(true);
   const [now, setNow] = useState(0);
+  const [account, setAccount] = useState<{
+    user?: { email: string } | null;
+    profile?: { role?: string };
+  } | null>(null);
 
   async function refresh() {
     const r = await fetch("/api/demo", { cache: "no-store" });
@@ -56,6 +61,15 @@ export function OfferWorkspace() {
       .finally(() => setBoot(false));
     const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(clock);
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/auth", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) setAccount(d);
+      })
+      .catch(() => undefined);
   }, []);
 
   async function act(
@@ -124,6 +138,15 @@ export function OfferWorkspace() {
   }
 
   const role = data?.role || "candidate";
+  const accountRoleLabels: Record<string, string> = {
+    candidate: "Candidate",
+    recruiter: "Recruiter",
+    issuer: "Issuer",
+    reviewer: "Reviewer",
+    coordinator: "Placement Coordinator",
+  };
+  const accountRoleLabel =
+    accountRoleLabels[account?.profile?.role ?? "candidate"] ?? "Candidate";
 
   return (
     <div className="shell">
@@ -158,6 +181,11 @@ export function OfferWorkspace() {
           <ScanLine size={18} />
           Evidence-led review
         </div>
+        <Link className="navitem" href="/account">
+          <User size={18} />
+          Account
+          <ChevronRight size={14} />
+        </Link>
         <div className="sidebar-bottom">
           <div className="smallshield">
             <ShieldCheck size={24} />
@@ -184,6 +212,26 @@ export function OfferWorkspace() {
               <span />
               Fictional demo data
             </span>
+            {account?.user ? (
+              <Link
+                className="accountpill"
+                href="/account"
+                aria-label={`Signed in as ${account.user.email}, role ${accountRoleLabel}`}
+              >
+                <User size={13} />
+                <span className="accountemail">{account.user.email}</span>
+                <span>· {accountRoleLabel}</span>
+              </Link>
+            ) : (
+              <Link
+                className="iconbutton accountlink"
+                href="/account"
+                aria-label="Account / Sign in"
+              >
+                <User size={15} />
+                <span>Account / Sign in</span>
+              </Link>
+            )}
             {data && (
               <button
                 className="iconbutton"

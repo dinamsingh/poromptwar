@@ -77,7 +77,11 @@ export default function AccountPage() {
               {roleLabels[account.profile?.role ?? "candidate"] ?? "Candidate"}.
             </p>
             {account.profile?.role === "candidate" || !account.profile?.role ? (
-              <p>Company privileges require separate operator approval.</p>
+              <p>
+                New accounts start as Candidate. Recruiter, Issuer, Reviewer and
+                Placement Coordinator roles are assigned by a platform admin and
+                are never self-selected.
+              </p>
             ) : (
               <p>
                 Roles are assigned by a platform admin and are never
@@ -100,52 +104,60 @@ export default function AccountPage() {
             </button>
           </>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit("signin");
-            }}
-          >
-            <label htmlFor="email">Email address</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <label htmlFor="password" style={{ marginTop: 18 }}>
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <div className="actions">
-              <button type="submit" disabled={busy}>
-                Sign in
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || !email || password.length < 12}
-                onClick={() => submit("signup")}
-              >
-                Create candidate account
-              </button>
-            </div>
-            <p style={{ fontSize: 12 }}>
-              New accounts need email confirmation and a password of at least 12
-              characters. Registration may be invite-only.
+          <>
+            <p>
+              Sign in with a real account, or create one. New accounts start as
+              Candidate; Recruiter, Issuer, Reviewer and Placement Coordinator
+              roles are assigned by a platform admin and are never
+              self-selected.
             </p>
-          </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit("signin");
+              }}
+            >
+              <label htmlFor="email">Email address</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <label htmlFor="password" style={{ marginTop: 18 }}>
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <div className="actions">
+                <button type="submit" disabled={busy}>
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || !email || password.length < 12}
+                  onClick={() => submit("signup")}
+                >
+                  Create candidate account
+                </button>
+              </div>
+              <p style={{ fontSize: 12 }}>
+                New accounts need email confirmation and a password of at least
+                12 characters. Registration may be invite-only.
+              </p>
+            </form>
+          </>
         )}
         {note && <p role={failed ? "alert" : "status"}>{note}</p>}
       </section>

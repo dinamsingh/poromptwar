@@ -1,7 +1,10 @@
+import Link from "next/link";
 import {
+  Accessibility,
   ArrowUpRight,
   FileCheck2,
   LockKeyhole,
+  ScanLine,
   ShieldCheck,
 } from "lucide-react";
 import type { ActFn } from "./view-types";
@@ -24,19 +27,31 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
             only her CTC with a recruiter, revoke access, and review a changed
             copy.
           </p>
-          <button
-            disabled={busy}
-            onClick={() =>
-              void act(
-                { action: "start" },
-                "Your isolated fictional scenario is ready.",
-              )
-            }
-          >
-            Try demo <ArrowUpRight size={17} />
-          </button>
+          <div className="heroactions">
+            <Link className="herobutton" href="/account">
+              Sign in / Create account <ArrowUpRight size={17} />
+            </Link>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  { action: "start" },
+                  "Your isolated fictional scenario is ready.",
+                )
+              }
+            >
+              Try demo <ArrowUpRight size={17} />
+            </button>
+          </div>
           <small>
-            No signup. Your own isolated scenario. Synthetic PDFs only.
+            Real accounts for Candidate, Recruiter, Issuer, Reviewer and
+            Placement Coordinator. Your role comes from the database — never
+            self-selected.
+          </small>
+          <small>
+            Or explore the demo as a guest — Candidate, Recruiter, Issuer,
+            Reviewer or Placement, no account needed. Synthetic data only.
           </small>
         </div>
         <div className="welcome-receipt">
@@ -58,6 +73,23 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
           </div>
         </div>
       </section>
+      <div className="truststrip" aria-label="Verified platform facts">
+        <span>
+          <ShieldCheck size={14} /> 5 role-based accounts
+        </span>
+        <span>
+          <ScanLine size={14} /> Live AI extraction
+        </span>
+        <span>
+          <FileCheck2 size={14} /> SHA-256 byte-match verification
+        </span>
+        <span>
+          <LockKeyhole size={14} /> Hash-chained audit log
+        </span>
+        <span>
+          <Accessibility size={14} /> WCAG 2.1 AA axe-tested
+        </span>
+      </div>
       <div className="intro-grid">
         {[
           [
@@ -74,6 +106,21 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
             "03",
             "Review with evidence",
             "Quoted salary lines help a human assess discrepancies.",
+          ],
+          [
+            "04",
+            "Live AI extraction",
+            "Groq reads the salary lines and quotes them back, so a reviewer checks evidence, not a black box.",
+          ],
+          [
+            "05",
+            "Hash-chained audit",
+            "Every action links to the one before it, so the history cannot be quietly rewritten.",
+          ],
+          [
+            "06",
+            "Role-based accounts",
+            "Candidate, Recruiter, Issuer, Reviewer and Placement Coordinator — each role sees only its own work.",
           ],
         ].map(([n, title, text]) => (
           <section key={n} className="panel">
