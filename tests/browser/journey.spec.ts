@@ -80,11 +80,15 @@ test("fresh browser verifies, grants only CTC, revokes, and reviews real changed
   await changed.getByRole("button", { name: /Extract/ }).click();
   await expect(changed.locator(".comparison")).toContainText("₹18,00,000");
   await expect(changed.locator(".difference")).toContainText("₹6,00,000");
-  await expect(changed.locator("blockquote")).toContainText([
+  await expect(changed.locator(".evidence")).toContainText(
     "Fixed pay INR 1,600,000",
+  );
+  await expect(changed.locator(".evidence")).toContainText(
     "Variable pay INR 200,000",
+  );
+  await expect(changed.locator(".evidence")).toContainText(
     "Total cost to company (CTC) INR 1,800,000",
-  ]);
+  );
   await page.reload();
   await expect(changed.locator(".comparison")).toContainText("₹18,00,000");
 });

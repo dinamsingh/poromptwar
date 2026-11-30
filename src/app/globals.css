@@ -1194,10 +1194,11 @@ footer span:first-child {
     grid-template-columns: 1fr 1fr;
   }
   .roletabs {
-    overflow: auto;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   .roletabs button {
-    min-width: 90px;
+    min-width: calc(50% - 4px);
   }
   .demobanner .modebadge {
     display: none;
@@ -1261,7 +1262,7 @@ footer span:first-child {
     padding-bottom: 3px;
   }
   .roletabs button {
-    min-width: 92px;
+    min-width: calc(50% - 4px);
   }
   .demobanner {
     font-size: 9px;
