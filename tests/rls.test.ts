@@ -65,6 +65,12 @@ test("Postgres RLS: real SQL policies, direct recruiter denial and scoped RPC re
   await db.exec(
     readFileSync("supabase/migrations/202611290005_profile_roles.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync(
+      "supabase/migrations/202612010006_harden_rls_and_role_rpc.sql",
+      "utf8",
+    ),
+  );
   await as(recruiter);
   await assert.rejects(() =>
     db.query("select public.consume_server_limit('forged',100,60)"),
@@ -181,6 +187,11 @@ test("Postgres RLS: real SQL policies, direct recruiter denial and scoped RPC re
     ).rows[0].role,
     "candidate",
   );
+  await assert.rejects(() =>
+    db.query("select public.set_profile_role($1,'reviewer')", [recruiter]),
+  );
+  await db.exec("reset role");
+  await db.exec("set role anon");
   await assert.rejects(() =>
     db.query("select public.set_profile_role($1,'reviewer')", [recruiter]),
   );

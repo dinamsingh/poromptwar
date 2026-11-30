@@ -23,8 +23,11 @@ names the code or test that proves it.
   `platform_admins` membership **and** an MFA-verified (`aal2`) session,
   validates the role, and writes an audit event.
 - `GET /api/auth` returns the database-sourced role; `/account` displays it.
-  Before migration 0005 is applied live, the API falls back to the
-  candidate role instead of failing sign-in.
+  Migrations `202611290005_profile_roles.sql` and
+  `202612010006_harden_rls_and_role_rpc.sql` are applied live (revoking
+  `public`/`anon` `EXECUTE` on `set_profile_role()` and caching `(select auth.uid())`
+  across all 11 `public` RLS policies), while the API also keeps a safe
+  `candidate` fallback if `profiles.role` is ever absent.
 - A demo persona (role selector inside a visitor cookie) never confers a
   live role: the HTTP test proves a demo reviewer cookie cannot enable
   private authentication (`tests/api.test.ts`).
@@ -128,8 +131,11 @@ detection, and closed `/api/private` `503` guard. Total suite: 64 Node tests +
   provided via HMAC-SHA256 offer signatures + SHA-256 hash-chained audit logs).
 - Automated live DNS TXT lookups (org approval currently uses reviewer-checked
   evidence notes alongside `.eml` header forensics).
-- The live signup flow is **not yet verified end to end**: the Supabase
-  dashboard still has Site URL `http://localhost:3000` and an empty
-  redirect allow-list (verified live 30 Nov 2026), and migration 0005 is
-  not yet applied live. Until an operator fixes those two dashboard
-  settings and applies migration 0005, do not claim live signup works.
+- Live Supabase database (`nerctqankzazczgpiaae`) has migrations `0001`–`0006`
+  applied (`0` `anon_security_definer_function_executable` and `0` `auth_rls_initplan`
+  advisor warnings), `edge_logs` confirmed signup + `/auth/callback` `303`
+  redirect, and the owner completed Supabase Dashboard URL/Auth setup. What
+  remains unprovisioned/unwired for real-data launch: `platform_admins`
+  currently has `0` admins / `0` MFA factors, custom SMTP is not configured, and
+  genuine-document Storage upload/scanning + live org/issuance UI remain gated in
+  `synthetic-only` mode.

@@ -47,5 +47,5 @@ a live server in CI.
   `src/app/globals.css`, not specifically asserted under emulated OS media
   preferences in Playwright.
 - **Signed-in private workspace state:** `/account` sign-in/private panel is
-  axe-verified unauthenticated; end-to-end authenticated `/api/private` flows
-  await live Supabase Auth configuration.
+  axe-verified unauthenticated; an end-to-end authenticated `/account` +
+  `/api/private` Playwright/axe run remains open.

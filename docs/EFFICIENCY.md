@@ -8,9 +8,10 @@ from the deployed Worker and the repository; nothing here is a projection.
 - One Cloudflare Workers app (OpenNext packaging) serves the whole product
   — frontend, API routes, and the demo store — at
   https://offertrust.singhdindayal394.workers.dev. No separate API server.
-- Worker v10 (deployed 30 Nov 2026 from GitHub head `8fc60930`): total
-  upload 9,936.72 KiB / gzip 2,081.71 KiB. The bundle size is dominated by
-  the Next.js server runtime and the PDF.js build in `unpdf`.
+- Current live deployment (`ceb4a6fa-2fad-4081-aa64-55d34516e289`, 30 Nov 2026,
+  from `a26d24a`) runs the same OpenNext Workers packaging; historical
+  Worker v10 (`8fc60930`) measured total upload `9,936.72 KiB` / gzip
+  `2,081.71 KiB`, dominated by the Next.js server runtime and `unpdf`.
 - Static assets are served from the Workers assets binding; the demo store
   is Supabase Postgres (server RPCs), not Worker memory or local disk.
   Local development still uses persistent SQLite.
