@@ -1,6 +1,8 @@
 import { allOffers, normalizeState, offerVerification } from "./state";
+import { AUDIT_GENESIS, verifyAuditChain } from "./audit";
 import { restrictedForRole, visibleCasesForRole } from "./cases";
-import { analytics, candidateComparison } from "../analytics";
+import { holdingStatus } from "./consent";
+import { candidateComparison, scenarioAnalytics } from "../analytics";
 import type { State } from "../types";
 
 export function view(s: State) {
@@ -8,6 +10,11 @@ export function view(s: State) {
   const notifications = s.notifications!.filter(
     (n) => n.recipientRole === s.role,
   );
+  const auditIntegrity = {
+    valid: verifyAuditChain(s),
+    count: s.audit.length,
+    headHash: s.audit.at(-1)?.hash ?? AUDIT_GENESIS,
+  };
   const base = {
     role: s.role,
     scenarioId: s.id,
@@ -15,6 +22,7 @@ export function view(s: State) {
     aiConfigured: Boolean(process.env.GROQ_API_KEY),
     notifications,
     unreadNotifications: notifications.filter((n) => !n.read).length,
+    auditIntegrity,
   };
 
   if (["recruiter", "other-recruiter"].includes(s.role)) {
@@ -24,16 +32,21 @@ export function view(s: State) {
         ? "Request received"
         : "No request sent",
       restricted: restrictedForRole(s),
+      holdingSummary: holdingStatus(s),
       cases: visibleCasesForRole(s),
     };
   }
 
-  const cohortGroups = analytics();
+  const offers = allOffers(s);
+  const cohortGroups = scenarioAnalytics(
+    offers,
+    s.submissions,
+    s.organizations,
+  );
   if (s.role === "student") {
     return { ...base, analytics: cohortGroups };
   }
 
-  const offers = allOffers(s);
   const enrichedOffers = offers.map((o) => ({
     ...o,
     issuerName:

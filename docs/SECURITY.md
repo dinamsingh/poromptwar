@@ -40,14 +40,44 @@ names the code or test that proves it.
 - The private `offer-documents` bucket is deny-by-default: a restrictive
   storage policy blocks client reads even if another bucket has broad
   policies.
-- `/api/private` always returns 503. Private document intake is closed
-  until staging authorization, storage and restore tests pass.
+- `/api/private` fails closed with `503` whenever `PRIVATE_AUTH_ENABLED !== "true"`
+  or live Supabase credentials are absent (`tests/api.test.ts` +
+  `tests/verify-security.test.ts`). When configured with live Supabase Auth +
+  RLS, `/api/private` executes authenticated sessionClient queries/RPCs and
+  runs PDF forensics + AI extraction on authorized uploads without bypassing RLS.
+- `/api/verify` exposes zero-PII offer status (`GET ?reference|digest`, no CTC
+  or candidate email/identity fields) and an advisory deterministic risk/CTC
+  scanner (`POST`) validated by `tests/verify-security.test.ts`.
 - Issuers may review only submissions for offers of an organization they
   belong to with an approved membership (`reviewSubmission()` ownership
   check, `src/lib/domain/offers.ts`); reviewers are unrestricted.
 - Server-side role checks exist on reads as well as writes: recruiter
   projections exclude the entire offer record, and `/api/document/:id`
   denies recruiters even with salary consent.
+
+## Cryptographic Integrity, Forensics, and Headers
+
+- **HMAC-SHA256 Offer Attestations (`src/lib/crypto.ts`):** Issued and seeded
+  offers are signed over canonical JSON (`canonicalJson`) and verified in
+  constant time (`timingSafeEqual`). Uses `OFFER_SIGNING_SECRET` when
+  configured (>= 32 chars) or an isolated ephemeral demo key otherwise.
+- **PDF & `.eml` Forensics (`src/lib/forensics.ts`, `src/lib/scam-rules.ts`, `src/lib/eml.ts`):**
+  Detects active PDF markers (`/JavaScript`, `/JS`, `/Launch`), editor
+  producers (e.g. Canva/Illustrator tags), incremental trailers (`%%EOF`/`/Prev`),
+  same-line mixed-font digit segments, vertical baseline drift, 4-gram Jaccard
+  near-duplicate templates, Indian Lakhs/Crores CTC sum mismatches, fee/urgency
+  scam patterns, and RFC-5322 `.eml` `SPF`/`DKIM`/`DMARC` + domain-mismatch
+  anomalies. Forensic flags remain strictly advisory.
+- **Prompt Injection Hardening (`src/lib/evidence.ts`):** Untrusted PDF
+  compensation slices are wrapped in `<UNTRUSTED_DOCUMENT_TEXT>` delimiters
+  before model extraction and rejected unless quoted verbatim from the PDF.
+- **Bounded Streaming & Strict Security Headers (`src/lib/http.ts`, `next.config.ts`):**
+  Streaming `readBoundedBody()` enforces byte limits even when
+  `Content-Length` is spoofed or absent. Responses include strict CSP
+  (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`),
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Opener-Policy: same-origin`, `X-DNS-Prefetch-Control: off`,
+  and production HSTS.
 
 ## Abuse controls and lockout
 
@@ -82,23 +112,22 @@ names the code or test that proves it.
 
 ## Negative / invariant test suite
 
-`tests/security.test.ts` (23 tests) proves the denials, not just the happy
-paths: role self-assignment forbidden, revoked/expired consent returns
-"Consent required", consent bound to one offer id, cross-issuer review
-denied, appeals limited to the affected subject, lifecycle and case
-transitions outside the allowed map denied, wrong request codes create no
-access, health endpoint reports AI as configured only for Groq, and
-notifications are per-role. Total suite: 48 Node tests + 3 Playwright
-journeys (see [README.md](../README.md)).
+`tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (12 tests), and
+`tests/verify-security.test.ts` (4 tests) prove security invariants and denials:
+role self-assignment forbidden, revoked/expired consent returns "Consent required",
+consent bound to one offer id, cross-issuer review denied, appeals limited to
+the affected subject, lifecycle and case transitions outside the allowed map
+denied, wrong request codes create no access, health endpoint reports AI as
+configured only for Groq, zero-PII public `/api/verify` responses, HMAC tamper
+detection, and closed `/api/private` `503` guard. Total suite: 64 Node tests +
+4 Playwright E2E/axe suites (see [README.md](../README.md)).
 
 ## Not implemented (stated plainly)
 
-- Blockchain immutable records (optional in the problem statement).
-- `.eml` email forensics.
-- DNS TXT organization verification (org approval currently uses
-  reviewer-checked evidence notes; the TXT idea is a follow-up).
-- Near-duplicate detection beyond exact SHA-256 (shingling/Jaccard is a
-  follow-up, not shipped).
+- Blockchain immutable records (optional in the problem statement; integrity is
+  provided via HMAC-SHA256 offer signatures + SHA-256 hash-chained audit logs).
+- Automated live DNS TXT lookups (org approval currently uses reviewer-checked
+  evidence notes alongside `.eml` header forensics).
 - The live signup flow is **not yet verified end to end**: the Supabase
   dashboard still has Site URL `http://localhost:3000` and an empty
   redirect allow-list (verified live 30 Nov 2026), and migration 0005 is

@@ -1,49 +1,49 @@
 # Code Quality
 
 How the OfferTrust codebase is organized, what the gates enforce, and what is
-still rough. Every number here is counted from the repository; see
+still rough. Every number here is counted directly from `src/` and `tests/`; see
 [README.md](../README.md) for the evaluation summary.
 
 ## Module map
 
-The demo domain was one 842-line file (`src/lib/domain.ts`). It is now split
-by concern under `src/lib/domain/`, with `src/lib/domain.ts` kept as a
-12-line barrel that re-exports the previous import surface, so every existing
-import from `@/lib/domain` keeps working.
+All domain and UI modules under `src/` stay strictly within `<= 300` lines per
+file (**59 TS/TSX files, 7,032 lines total, max file 269 lines**, enforced
+automatically by `tests/verify-security.test.ts`):
 
-| Module                            | Lines | Responsibility                                                     |
-| --------------------------------- | ----- | ------------------------------------------------------------------ |
-| `src/lib/domain.ts` (barrel)      | 12    | Re-exports `types`, `analytics`, and all domain modules            |
-| `src/lib/domain/state.ts`         | 179   | Seed data, state normalization, `Denied`, issuer/validity helpers  |
-| `src/lib/domain/audit.ts`         | 75    | Hash-chained audit log (`audit`, `verifyAuditChain`)               |
-| `src/lib/domain/notifications.ts` | 34    | Per-role notifications, mark-as-read                               |
-| `src/lib/domain/offers.ts`        | 214   | Offer issuance, upload/verification, lifecycle, submission review  |
-| `src/lib/domain/orgs.ts`          | 90    | Organization verification requests and review                      |
-| `src/lib/domain/consent.ts`       | 156   | Access requests, consent grants, scoped disclosure, revoke         |
-| `src/lib/domain/cases.ts`         | 149   | Fraud reports, decisions, appeals, visibility rules                |
-| `src/lib/domain/view.ts`          | 73    | Role-specific server projections                                   |
-| `src/lib/evidence.ts`             | 192   | PDF text extraction, Groq extraction, quote validation             |
-| `src/lib/live-config.ts`          | 41    | Production auth gating and origin allowlist                        |
-| `src/lib/types.ts`                | 160   | Shared types (`State`, `AuditEntry`, roles, offers, grants, cases) |
-
-Total TypeScript under `src/`: 4,874 lines. The largest files are UI
-components, not domain logic: `src/components/CandidatePortal.tsx` (564
-lines) is the remaining god component and the known next split; then
-`ReviewerPortal.tsx` (398), `IssuerPortal.tsx` (383),
-`OfferWorkspace.tsx` (369), `src/app/api/demo/route.ts` (326).
+| Module                                                           | Lines | Responsibility                                                     |
+| ---------------------------------------------------------------- | ----- | ------------------------------------------------------------------ |
+| `src/lib/domain.ts` (barrel)                                     | 18    | Re-exports `types`, `analytics`, `verify`, and domain modules      |
+| `src/lib/domain/state.ts`                                        | 188   | Seed data, HMAC offer signing on seed, normalization, `Denied`     |
+| `src/lib/domain/audit.ts`                                        | 75    | Hash-chained audit log (`audit`, `verifyAuditChain`)               |
+| `src/lib/domain/notifications.ts`                                | 34    | Per-role notifications, mark-as-read                               |
+| `src/lib/domain/offers.ts`                                       | 221   | Offer issuance, PDF forensics upload, lifecycle, submission review |
+| `src/lib/domain/orgs.ts`                                         | 90    | Organization verification requests and review                      |
+| `src/lib/domain/consent.ts`                                      | 206   | Access requests, consent grants, scoped disclosure, holding status |
+| `src/lib/domain/cases.ts`                                        | 157   | Fraud reports (`.eml` support), decisions, appeals, visibility     |
+| `src/lib/domain/verify.ts`                                       | 99    | Zero-PII public verification & audit/signature integrity checks    |
+| `src/lib/domain/view.ts`                                         | 86    | Role-specific server projections with `auditIntegrity`             |
+| `src/lib/evidence.ts`                                            | 247   | PDF text extraction, Groq extraction + 7-day LRU cache, validation |
+| `src/lib/forensics.ts` + `scam-rules.ts` + `eml.ts`              | 518   | PDF structure/layout forensics, deterministic CTC math, EML parser |
+| `src/lib/crypto.ts` + `http.ts` + `demo-actions.ts`              | 243   | Canonical JSON, HMAC-SHA256 signing, bounded HTTP readers/origin   |
+| `src/lib/types.ts` + `analytics.ts` + `live-config.ts`           | 384   | Shared types, k-anonymity cohort metrics, production auth gating   |
+| `src/components/OfferWorkspace.tsx` + `WorkspaceShell`           | 410   | Split workspace layout (269 + 141 lines), semantic nav, announcer  |
+| `src/components/CandidatePortal.tsx` + `candidate/*`             | 629   | Split into coordinator (169) + OfferList, DocumentUpload, Consent  |
+| `src/components/IssuerPortal.tsx` + `issuer/*`                   | 437   | Split into coordinator (201) + IssueOfferForm, OrgVerificationForm |
+| `src/components/ReviewerPortal.tsx` + `reviewer/*`               | 496   | Split into coordinator (209) + SubmissionReviewCard, OrgApproval   |
+| `src/app/api/demo`, `private`, `verify`, `auth`, `document/[id]` | 712   | Modular API handlers with shared Zod schemas and HTTP helpers      |
 
 ## Gates (all enforced in CI, single `verify` job)
 
 - `npm run format:check` — Prettier, whole repo.
 - `npm run lint` — ESLint.
 - `npm run typecheck` — `tsc --noEmit`, strict.
-- `npm run coverage:check` — unit coverage gate: lines ≥ 90%, branches ≥ 85%.
-  Measured 30 Nov 2026: lines 98.96%, branches 86.58%, functions 89.47%
-  (7 unit files; `tests/api.test.ts` and Playwright run separately against a
-  live server and are not part of the coverage run).
-- `npm test` — 48 Node tests (domain, HTTP, Postgres RLS, security,
-  evidence, live-config, onboarding, shared-store) against a running server.
-- `npm run test:e2e` — 3 Playwright journeys (desktop + mobile + axe).
+- `npm run coverage:check` — unit coverage gate: lines >= 90%, branches >= 85%
+  (`8` unit test suites; `tests/api.test.ts` and Playwright run against a
+  live server separately).
+- `npm test` — 64 Node tests (domain, security, forensics, HTTP, Postgres RLS,
+  evidence, live-config, onboarding, shared-store, verify-security).
+- `npm run test:e2e` — 4 Playwright suites (desktop + mobile + tablet + axe
+  across landing, 5 workspace roles, `/verify`, and `/account`).
 - `npm run cf:build` — OpenNext Cloudflare Workers build.
 - `npm audit --omit=dev --audit-level=high` in CI.
 
@@ -60,9 +60,8 @@ lines) is the remaining god component and the known next split; then
 
 ## Known rough edges
 
-- `CandidatePortal.tsx` (564 lines) still mixes candidate, notification,
-  comparison and upload UI; splitting it is the next quality task.
-- CI is a single `verify` job; there is no separate release job with a real
-  Postgres service yet (unit Postgres coverage comes from PGlite).
-- The `src/lib/domain.ts` barrel shows 8.33% line coverage: Node's coverage
-  counts `export *` re-export lines as uncovered. The barrel has no logic.
+- CI is a single `verify` job; Postgres integration tests execute against
+  local PGlite rather than a live hosted database service.
+- `src/lib/domain.ts` and `src/lib/types.ts` report low standalone line coverage
+  in Node's test runner because pure type definitions and barrel re-exports
+  contain no runtime branches.

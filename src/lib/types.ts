@@ -1,3 +1,6 @@
+import type { EmlSummary } from "./eml";
+import type { ForensicSummary } from "./forensics";
+
 export type Role =
   | "candidate"
   | "issuer"
@@ -52,6 +55,8 @@ export type IssuedOffer = {
   digest: string;
   validUntil: string;
   lifecycle: Lifecycle;
+  signature?: string;
+  signedAt?: string;
 };
 
 export type Submission = {
@@ -59,11 +64,12 @@ export type Submission = {
   candidateId: string;
   reference: string;
   digest: string;
-  file: "issuer-original.pdf" | "candidate-copy.pdf";
+  file: string;
   verification: Verification;
   reason: string;
   created: string;
   evidence?: Evidence;
+  forensics?: ForensicSummary;
 };
 
 export type Grant = {
@@ -84,6 +90,8 @@ export type Case = {
   subjectType: SubjectType;
   submissionId: string;
   evidence: string;
+  filedByRole?: Role;
+  emlSummary?: EmlSummary;
   status:
     | "Investigating"
     | "Dismissed"
@@ -116,6 +124,12 @@ export type AuditEntry = {
   prevHash: string;
   /** SHA-256 over [prevHash, actor, action, object, outcome, at]. */
   hash: string;
+};
+
+export type AuditIntegrity = {
+  valid: boolean;
+  count: number;
+  headHash: string;
 };
 
 export type CohortMetric = {

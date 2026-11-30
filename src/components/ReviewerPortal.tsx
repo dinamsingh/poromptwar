@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Building2, ScanLine, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { SubjectType } from "@/lib/types";
 import { CaseCard } from "./CaseCard";
 import { TransparencyPanel } from "./TransparencyPanel";
-import { money, type ActFn, type View } from "./view-types";
+import { SubmissionReviewCard } from "./reviewer/SubmissionReviewCard";
+import { OrgApprovalQueue } from "./reviewer/OrgApprovalQueue";
+import type { ActFn, View } from "./view-types";
 
 export function ReviewerPortal({
   data,
@@ -21,7 +23,7 @@ export function ReviewerPortal({
   const [subjectType, setSubjectType] = useState<SubjectType>("candidate");
   const [subject, setSubject] = useState("asha");
   const [reportText, setReportText] = useState("");
-  const [orgReasons, setOrgReasons] = useState<Record<string, string>>({});
+  const [emlText, setEmlText] = useState("");
 
   const offers = data.offers?.length
     ? data.offers
@@ -33,7 +35,8 @@ export function ReviewerPortal({
     <>
       <div className="reviewintro">
         <span className="pill green">
-          <ShieldCheck size={13} /> Assigned synthetic workspace
+          <ShieldCheck size={13} aria-hidden="true" /> Assigned synthetic
+          workspace
         </span>
         <p>
           Changed bytes are a review signal, never an automatic fraud verdict.
@@ -46,237 +49,30 @@ export function ReviewerPortal({
           No submissions yet. Switch to Candidate and upload both sample PDFs.
         </section>
       ) : (
-        data.submissions.map((sub) => {
-          const matchedOffer =
-            offers.find((o) => o.reference === sub.reference) || data.offer;
-          const issuerCtc = matchedOffer?.ctc || 0;
-          return (
-            <section className="panel reviewcard" key={sub.id}>
-              <div className="section-heading">
-                <div>
-                  <h2>{sub.file}</h2>
-                  <p>
-                    {matchedOffer
-                      ? `${"issuerName" in matchedOffer ? matchedOffer.issuerName : "Neem Labs"} · ${sub.reference} · Asha (demo)`
-                      : `Unknown reference ${sub.reference} · No matching issuer master`}
-                  </p>
-                </div>
-                <span
-                  className={`pill ${sub.verification === "Verified" ? "green" : "amber"}`}
-                >
-                  {sub.verification}
-                </span>
-              </div>
-              <div className="comparison">
-                <div>
-                  <span>ISSUER RECORD · VERIFIED SOURCE</span>
-                  <strong>
-                    {matchedOffer ? money(issuerCtc) : "No master"}
-                  </strong>
-                  <small>INR / year · original bytes retained</small>
-                </div>
-                <div>
-                  <span>SUBMITTED DOCUMENT · PROPOSED VALUE</span>
-                  <strong>
-                    {sub.evidence?.ctc != null
-                      ? money(sub.evidence.ctc)
-                      : "Awaiting extraction"}
-                  </strong>
-                  <small>
-                    {sub.evidence?.source ||
-                      "Extract the actual PDF compensation lines"}
-                  </small>
-                </div>
-                <div className="difference">
-                  <span>CALCULATED DIFFERENCE</span>
-                  <strong>
-                    {sub.evidence?.ctc != null && matchedOffer
-                      ? money(sub.evidence.ctc - issuerCtc)
-                      : "—"}
-                  </strong>
-                  <small>Computed in code; no automatic sanction</small>
-                </div>
-              </div>
-              {sub.evidence && (
-                <div className="evidence">
-                  <span className="pill">{sub.evidence.source}</span>
-                  {sub.evidence.quotes.map((q, i) => (
-                    <blockquote key={i}>“{q}”</blockquote>
-                  ))}
-                  <p>{sub.evidence.note}</p>
-                </div>
-              )}
-              <div className="manualdecision">
-                <label htmlFor={`review-${sub.id}`}>Human review reason</label>
-                <textarea
-                  id={`review-${sub.id}`}
-                  value={reasons[sub.id] || ""}
-                  onChange={(e) =>
-                    setReasons({ ...reasons, [sub.id]: e.target.value })
-                  }
-                  placeholder="Record your assessment before approving or rejecting this submission."
-                />
-                <div className="actions">
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void act(
-                        {
-                          action: "review",
-                          id: sub.id,
-                          status: "Rejected",
-                          reason: reasons[sub.id] || "",
-                        },
-                        "Submission rejected. Issuer master and prior receipts are preserved.",
-                      )
-                    }
-                  >
-                    Reject submission
-                  </button>
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void act(
-                        {
-                          action: "review",
-                          id: sub.id,
-                          status: "Verified",
-                          reason: reasons[sub.id] || "",
-                        },
-                        "Human verification recorded; compensation still comes from issuer master.",
-                      )
-                    }
-                  >
-                    Verify after human review
-                  </button>
-                </div>
-              </div>
-              <div className="actions">
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      { action: "extract", id: sub.id },
-                      "Evidence saved. Review the provenance and exact quotes.",
-                    )
-                  }
-                >
-                  <ScanLine size={16} />
-                  {data.aiConfigured
-                    ? "Extract with live AI"
-                    : "Extract text for manual review"}
-                </button>
-                <button
-                  className="secondary"
-                  disabled={
-                    busy || data.cases?.some((c) => c.submissionId === sub.id)
-                  }
-                  onClick={() =>
-                    void act(
-                      {
-                        action: "report",
-                        id: sub.id,
-                        evidence:
-                          "Private evidence: compare the submitted compensation lines against the bound issuer master PDF. A discrepancy requires investigation.",
-                        subjectType: "candidate",
-                        subject: "asha",
-                      },
-                      "Investigation opened. No restriction is activated.",
-                    )
-                  }
-                >
-                  Open investigation
-                </button>
-              </div>
-            </section>
-          );
-        })
+        data.submissions.map((sub) => (
+          <SubmissionReviewCard
+            key={sub.id}
+            sub={sub}
+            matchedOffer={
+              offers.find((o) => o.reference === sub.reference) || data.offer
+            }
+            aiConfigured={data.aiConfigured}
+            alreadyReported={Boolean(
+              data.cases?.some((c) => c.submissionId === sub.id),
+            )}
+            busy={busy}
+            reason={reasons[sub.id] || ""}
+            onReasonChange={(val) => setReasons({ ...reasons, [sub.id]: val })}
+            act={act}
+          />
+        ))
       )}
 
-      <section className="panel">
-        <div className="section-heading">
-          <h2>
-            <Building2 size={18} /> Organization verification queue
-          </h2>
-          <span className="pill">Admin approval</span>
-        </div>
-        <p className="muted">
-          Only verified organizations can issue official offers. Record a reason
-          when approving or rejecting.
-        </p>
-        {(data.organizations || []).map((org) => (
-          <article className="orgcard" key={org.id}>
-            <div className="spread">
-              <strong>
-                {org.name} ({org.domain})
-              </strong>
-              <span className={`pill ${org.approved ? "green" : "amber"}`}>
-                {org.approved
-                  ? "Approved"
-                  : org.rejected
-                    ? "Rejected"
-                    : "Pending"}
-              </span>
-            </div>
-            <p>{org.evidenceNote}</p>
-            {org.reviewReason && (
-              <blockquote>Admin note: {org.reviewReason}</blockquote>
-            )}
-            {!org.approved && (
-              <>
-                <label htmlFor={`org-reason-${org.id}`}>
-                  Admin verification reason
-                </label>
-                <textarea
-                  id={`org-reason-${org.id}`}
-                  value={orgReasons[org.id] || ""}
-                  onChange={(e) =>
-                    setOrgReasons({ ...orgReasons, [org.id]: e.target.value })
-                  }
-                  placeholder="Verify domain TXT / corporate proof (12+ characters)"
-                />
-                <div className="actions">
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      void act(
-                        {
-                          action: "reviewOrg",
-                          orgId: org.id,
-                          approve: true,
-                          reason: orgReasons[org.id] || "",
-                        },
-                        `${org.name} approved for official issuance.`,
-                      )
-                    }
-                  >
-                    Approve organization
-                  </button>
-                  <button
-                    className="danger"
-                    disabled={busy}
-                    onClick={() =>
-                      void act(
-                        {
-                          action: "reviewOrg",
-                          orgId: org.id,
-                          approve: false,
-                          reason: orgReasons[org.id] || "",
-                        },
-                        `${org.name} rejected.`,
-                      )
-                    }
-                  >
-                    Reject
-                  </button>
-                </div>
-              </>
-            )}
-          </article>
-        ))}
-      </section>
+      <OrgApprovalQueue
+        organizations={data.organizations || []}
+        busy={busy}
+        act={act}
+      />
 
       <section className="panel">
         <div className="section-heading">
@@ -337,7 +133,18 @@ export function ReviewerPortal({
           onChange={(e) => setReportText(e.target.value)}
           placeholder="Describe verified evidence of tampering or misleading terms (12+ characters)"
         />
-        <div className="actions" style={{ marginTop: 12 }}>
+        <div className="field-gap">
+          <label htmlFor="rev-report-eml">
+            Optional .eml email headers (SPF/DKIM/DMARC check)
+          </label>
+          <textarea
+            id="rev-report-eml"
+            value={emlText}
+            onChange={(e) => setEmlText(e.target.value)}
+            placeholder="Paste From / Return-Path / Authentication-Results headers (optional)"
+          />
+        </div>
+        <div className="actions btn-gap">
           <button
             className="secondary"
             disabled={busy || reportText.trim().length < 12}
@@ -349,10 +156,14 @@ export function ReviewerPortal({
                   evidence: reportText,
                   subjectType,
                   subject,
+                  ...(emlText.trim() ? { emlText } : {}),
                 },
                 "Investigation opened.",
               );
-              if (res) setReportText("");
+              if (res) {
+                setReportText("");
+                setEmlText("");
+              }
             }}
           >
             Open subject investigation

@@ -135,6 +135,56 @@ export function disclosure(s: State, offerId?: string) {
   return result;
 }
 
+/**
+ * Check whether the candidate holds an active verified offer, strictly gated
+ * on an active consent grant for this recruiter. Never exposes unconsented offers.
+ */
+export function holdingStatus(s: State): {
+  status: "Consent required" | "Consent active" | "No current offer";
+  holdsActiveOffer: boolean | null;
+  verifiedCount: number | null;
+} {
+  normalizeState(s);
+  requireRole(s, "recruiter", "other-recruiter");
+  if (isRestricted(s, "recruiter", s.role)) {
+    return {
+      status: "Consent required",
+      holdsActiveOffer: null,
+      verifiedCount: null,
+    };
+  }
+  const activeGrants = s.grants.filter(
+    (g) =>
+      g.recipient === s.role &&
+      g.candidateId === "asha" &&
+      !g.revoked &&
+      Date.parse(g.expires) > Date.now(),
+  );
+  if (!activeGrants.length) {
+    return {
+      status: "Consent required",
+      holdsActiveOffer: null,
+      verifiedCount: null,
+    };
+  }
+  const liveOffers = activeGrants.filter((g) => {
+    const o = findOfferById(s, g.offerId);
+    return Boolean(o && current(s, o));
+  });
+  if (!liveOffers.length) {
+    return {
+      status: "No current offer",
+      holdsActiveOffer: false,
+      verifiedCount: 0,
+    };
+  }
+  return {
+    status: "Consent active",
+    holdsActiveOffer: true,
+    verifiedCount: new Set(liveOffers.map((g) => g.offerId)).size,
+  };
+}
+
 export function revoke(s: State, id: string) {
   normalizeState(s);
   requireRole(s, "candidate");

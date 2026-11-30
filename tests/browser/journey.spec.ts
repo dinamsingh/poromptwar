@@ -270,3 +270,22 @@ test("mobile + tablet layout, keyboard entry, second visitor isolation, and WCAG
   await context.close();
   await other.close();
 });
+
+test("public /verify and /account routes pass WCAG 2.1 AA axe-core and functional verification", async ({
+  page,
+}) => {
+  await page.goto("/verify");
+  await expectZeroAxeViolations(page, "Public verify [desktop]");
+  await page.getByRole("button", { name: "Verify offer record" }).click();
+  await expect(page.getByText("Neem Labs")).toBeVisible();
+  await expect(page.getByText("Signature Valid")).toBeVisible();
+
+  await page
+    .getByLabel("Offer text snippet")
+    .fill("Pay registration fee within 24 hours.");
+  await page.getByRole("button", { name: "Run advisory risk scan" }).click();
+  await expect(page.getByText("UPFRONT_FEE_DEMAND")).toBeVisible();
+
+  await page.goto("/account");
+  await expectZeroAxeViolations(page, "Account [desktop]");
+});

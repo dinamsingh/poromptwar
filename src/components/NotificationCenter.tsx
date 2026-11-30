@@ -20,12 +20,10 @@ export function NotificationCenter({
     <section className="panel notifications" aria-label="Notifications">
       <div className="section-heading">
         <h2>
-          <Bell size={18} />
+          <Bell size={18} aria-hidden="true" />
           Notifications
           {unread > 0 && (
-            <span className="pill green" style={{ marginLeft: 8 }}>
-              {unread} unread
-            </span>
+            <span className="pill green inline-pill">{unread} unread</span>
           )}
         </h2>
         {unread > 0 && (

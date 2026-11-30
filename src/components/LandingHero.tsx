@@ -15,7 +15,7 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
       <section className="welcome panel">
         <div>
           <span className="pill green">
-            <ShieldCheck size={13} /> Proof before promise
+            <ShieldCheck size={13} aria-hidden="true" /> Proof before promise
           </span>
           <h2>
             An offer is personal.
@@ -29,7 +29,8 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
           </p>
           <div className="heroactions">
             <Link className="herobutton" href="/account">
-              Sign in / Create account <ArrowUpRight size={17} />
+              Sign in / Create account{" "}
+              <ArrowUpRight size={17} aria-hidden="true" />
             </Link>
             <button
               className="secondary"
@@ -41,8 +42,11 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
                 )
               }
             >
-              Try demo <ArrowUpRight size={17} />
+              Try demo <ArrowUpRight size={17} aria-hidden="true" />
             </button>
+            <Link className="textbutton" href="/verify">
+              Public verify <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
           </div>
           <small>
             Real accounts for Candidate, Recruiter, Issuer, Reviewer and
@@ -57,7 +61,7 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
         <div className="welcome-receipt">
           <div className="spread">
             <span className="papericon">
-              <FileCheck2 />
+              <FileCheck2 aria-hidden="true" />
             </span>
             <span className="pill green">Issuer-bound verification</span>
           </div>
@@ -69,25 +73,27 @@ export function LandingHero({ busy, act }: { busy: boolean; act: ActFn }) {
           </div>
           <p>Annual cost to company</p>
           <div className="receiptfoot">
-            <LockKeyhole size={15} /> Private until you give permission
+            <LockKeyhole size={15} aria-hidden="true" /> Private until you give
+            permission
           </div>
         </div>
       </section>
       <div className="truststrip" aria-label="Verified platform facts">
         <span>
-          <ShieldCheck size={14} /> 5 role-based accounts
+          <ShieldCheck size={14} aria-hidden="true" /> 5 role-based accounts
         </span>
         <span>
-          <ScanLine size={14} /> Live AI extraction
+          <ScanLine size={14} aria-hidden="true" /> Live AI extraction
         </span>
         <span>
-          <FileCheck2 size={14} /> SHA-256 byte-match verification
+          <FileCheck2 size={14} aria-hidden="true" /> SHA-256 + signed
+          attestation
         </span>
         <span>
-          <LockKeyhole size={14} /> Hash-chained audit log
+          <LockKeyhole size={14} aria-hidden="true" /> Hash-chained audit log
         </span>
         <span>
-          <Accessibility size={14} /> WCAG 2.1 AA axe-tested
+          <Accessibility size={14} aria-hidden="true" /> WCAG 2.1 AA axe-tested
         </span>
       </div>
       <div className="intro-grid">

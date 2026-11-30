@@ -7,10 +7,15 @@ import { spawnSync } from "node:child_process";
 const LINES_MIN = 90;
 const BRANCHES_MIN = 85;
 
-const run = spawnSync("npm", ["run", "test:coverage"], {
-  encoding: "utf8",
-  maxBuffer: 16 * 1024 * 1024,
-});
+const run = spawnSync(
+  process.platform === "win32" ? "npm.cmd" : "npm",
+  ["run", "test:coverage"],
+  {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+    shell: process.platform === "win32",
+  },
+);
 const output = `${run.stdout || ""}\n${run.stderr || ""}`;
 
 if (run.status !== 0) {

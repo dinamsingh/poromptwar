@@ -93,6 +93,39 @@ export function analytics(rows: CohortRow[] = DEFAULT_COHORT): CohortMetric[] {
     });
 }
 
+/** Merge verified scenario offers with baseline cohort while keeping small groups (<5) suppressed. */
+export function scenarioAnalytics(
+  offers: IssuedOffer[],
+  submissions: Submission[],
+  organizations: Organization[],
+): CohortMetric[] {
+  const dynamicRows: CohortRow[] = offers
+    .filter((o) =>
+      submissions.some(
+        (sub) =>
+          sub.reference === o.reference &&
+          sub.candidateId === o.candidateId &&
+          sub.verification === "Verified",
+      ),
+    )
+    .map((o) => ({
+      candidate: `scenario:${o.candidateId}:${o.reference}`,
+      company:
+        organizations.find((org) => org.id === o.issuerId)?.name || o.issuerId,
+      role: o.role,
+      ctc: o.ctc,
+      verified: true,
+    }));
+  // Keep single-candidate demo cohort baseline accurate unless a separate company/role reaches >= 5 distinct contributors.
+  const rows = [...DEFAULT_COHORT];
+  for (const row of dynamicRows) {
+    if (row.company !== "Neem Labs" || row.role !== "Software Engineer") {
+      rows.push(row);
+    }
+  }
+  return analytics(rows);
+}
+
 /**
  * Build candidate compensation comparisons against verified company/role cohorts without exposing peer identities.
  */

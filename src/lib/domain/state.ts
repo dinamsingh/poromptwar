@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { fixtureBytes } from "../fixtures.generated";
+import { signOfferRecord } from "../crypto";
 import { AUDIT_GENESIS, auditHash } from "./audit";
 import type {
   IssuedOffer,
@@ -47,6 +48,12 @@ export function normalizeState(s: State): State {
   for (const org of s.organizations) {
     if (!org.domain) org.domain = `${org.id}.example`;
   }
+  for (const o of s.offers!) {
+    if (!o.signature) {
+      o.signature = signOfferRecord(o).signature;
+      o.signedAt = o.signedAt || new Date().toISOString();
+    }
+  }
   return s;
 }
 
@@ -76,6 +83,8 @@ export function seed(options?: { emptyOffer?: boolean }): State {
     validUntil: new Date(Date.now() + 90 * 86400000).toISOString(),
     lifecycle: "Offered",
   };
+  defaultOffer.signature = signOfferRecord(defaultOffer).signature;
+  defaultOffer.signedAt = new Date().toISOString();
   return {
     id: randomUUID(),
     role: "candidate",

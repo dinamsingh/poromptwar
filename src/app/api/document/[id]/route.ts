@@ -21,6 +21,8 @@ export async function GET(
     const { id } = await context.params;
     const sub = s.submissions.find((x) => x.id === id);
     if (!sub) throw new Error("Denied");
+    if (sub.file !== "issuer-original.pdf" && sub.file !== "candidate-copy.pdf")
+      throw new Error("Denied");
     const bytes = fixtureBytes(sub.file);
     await mutate(token, (st) => audit(st, "Document downloaded", sub.id));
     return new NextResponse(bytes, {

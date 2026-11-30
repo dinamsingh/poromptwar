@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { parseEmlHeaders, type EmlSummary } from "../eml";
 import { Denied, isRestricted, normalizeState, requireRole } from "./state";
 import { audit } from "./audit";
 import { notify } from "./notifications";
@@ -18,6 +19,7 @@ export function report(
   evidence: string,
   subjectType: SubjectType = "candidate",
   subject = "asha",
+  emlText?: string,
 ) {
   normalizeState(s);
   requireRole(
@@ -36,12 +38,18 @@ export function report(
     if (["recruiter", "other-recruiter"].includes(s.role))
       throw new Denied("Recruiters cannot access candidate documents.");
   }
+  let emlSummary: EmlSummary | undefined;
+  if (emlText && emlText.trim()) {
+    emlSummary = parseEmlHeaders(emlText);
+  }
   const c: Case = {
     id: randomUUID(),
     subject,
     subjectType,
     submissionId: submissionId || "",
     evidence: evidence.trim(),
+    filedByRole: s.role,
+    emlSummary,
     status: "Investigating",
     reason: "",
     appeal: "",

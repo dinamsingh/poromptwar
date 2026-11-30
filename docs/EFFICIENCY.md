@@ -35,15 +35,19 @@ from the deployed Worker and the repository; nothing here is a projection.
   globally) are enforced by one Postgres RPC call per attempt; see
   [SECURITY.md](SECURITY.md).
 
-## What is not optimized yet
+## What is cached and what remains open
 
-- No extraction cache: every Reviewer extraction calls Groq again (a
-  7-day cache is a follow-up, not shipped). The 6-per-scenario cap bounds
-  the cost in the meantime.
-- No near-duplicate detection beyond exact SHA-256.
-- The Workers bundle is ~10 MB uncompressed; no bundle-splitting work has
-  been done. No latency or CPU-time measurements have been taken, so none
-  are claimed here.
-- Supabase egress/MAU/storage usage for the live project is not monitored
-  by this repo; the Management API has no spend endpoint, so usage figures
-  come from the Supabase dashboard.
+- **7-day AI extraction cache:** `extractEvidenceCached()` (`src/lib/evidence.ts`)
+  maintains a bounded LRU cache (up to `256` entries, 7-day TTL) keyed by
+  SHA-256 over document digest, Groq model, and extracted compensation text,
+  storing verified `"Live AI"` outputs only (never local fallbacks). Cache hit
+  rate is verified by `tests/forensics.test.ts`.
+- **Self-hosted build fonts:** Replaced render-blocking `@import` Google Font
+  stylesheets with build-time `next/font/google` (`DM_Sans`, `Manrope`).
+- **Deterministic pre-checks:** PDF structure scanning, `.eml` header checks,
+  INR words-vs-numbers arithmetic, and scam regex heuristics execute locally
+  with zero model API cost.
+- **Open operational items:** Production latency/CPU telemetry and live Supabase
+  project spend metrics are read from Cloudflare/Supabase dashboards rather than
+  queried by this repository; no custom bundle stripping has been applied to the
+  `unpdf`/PDF.js server chunk yet.

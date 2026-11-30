@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { signOfferRecord } from "../crypto";
+import type { ForensicSummary } from "../forensics";
 import {
   Denied,
   ORIGINAL_HASH,
@@ -31,6 +33,7 @@ export function issueOffer(
     variable: number;
     validDays?: number;
     candidateId?: string;
+    digest?: string;
   },
 ): IssuedOffer {
   normalizeState(s);
@@ -83,10 +86,12 @@ export function issueOffer(
     ctc: input.ctc,
     fixed: input.fixed,
     variable: input.variable,
-    digest: ORIGINAL_HASH,
+    digest: input.digest || ORIGINAL_HASH,
     validUntil: new Date(Date.now() + validDays * 86400000).toISOString(),
     lifecycle: "Offered",
   };
+  created.signature = signOfferRecord(created).signature;
+  created.signedAt = new Date().toISOString();
   s.offers!.push(created);
   const orgName =
     s.organizations.find((o) => o.id === issuerId)?.name || issuerId;
@@ -103,9 +108,10 @@ export function issueOffer(
 export function upload(
   s: State,
   digest: string,
-  file: "issuer-original.pdf" | "candidate-copy.pdf",
+  file: string,
   reference: string,
   candidateId = "asha",
+  forensics?: ForensicSummary,
 ) {
   normalizeState(s);
   requireRole(s, "candidate");
@@ -138,6 +144,7 @@ export function upload(
       ? "Exact SHA-256 match to the approved issuer original, candidate and reference; offer is within validity. Compensation comes from the issuer record."
       : "No current authorized exact match. A different hash can be a re-saved genuine PDF. Human review is required; no fraud decision has been made.",
     created: new Date().toISOString(),
+    forensics,
   };
   s.submissions.push(sub);
   audit(s, "Document submitted", sub.id, sub.verification);

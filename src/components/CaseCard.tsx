@@ -28,6 +28,8 @@ export function CaseCard({
 
   const canReview =
     role === "reviewer" && ["Investigating", "Appealed"].includes(c.status);
+  const shortReason =
+    reasonText.trim().length > 0 && reasonText.trim().length < 12;
 
   return (
     <article className="case">
@@ -37,8 +39,24 @@ export function CaseCard({
       </div>
       <p>
         Subject: {c.subjectType} / {c.subject}
+        {c.filedByRole ? ` · Reported by ${c.filedByRole}` : ""}
       </p>
       <p>{c.evidence}</p>
+      {c.emlSummary && (
+        <div className="forensic-badges">
+          <span className="pill">
+            From: {c.emlSummary.fromDomain || "unknown"}
+          </span>
+          <span className="pill">SPF: {c.emlSummary.spf}</span>
+          <span className="pill">DKIM: {c.emlSummary.dkim}</span>
+          <span className="pill">DMARC: {c.emlSummary.dmarc}</span>
+          {c.emlSummary.anomalies.map((a, idx) => (
+            <span className="pill amber" key={idx}>
+              {a}
+            </span>
+          ))}
+        </div>
+      )}
       {c.reason && <blockquote>Decision reason: {c.reason}</blockquote>}
       {c.appeal && <p>Appeal: {c.appeal}</p>}
       <ol className="casehistory">
@@ -55,10 +73,20 @@ export function CaseCard({
           </label>
           <textarea
             id={`case-${c.id}`}
+            aria-invalid={shortReason}
+            aria-describedby={`case-hint-${c.id}`}
             value={reasonText}
             onChange={(e) => onReasonChange(e.target.value)}
             placeholder="Explain the evidence and your reason (12+ characters)"
           />
+          <span
+            id={`case-hint-${c.id}`}
+            className={shortReason ? "field-error" : "field-hint"}
+          >
+            {shortReason
+              ? "Enter at least 12 characters before submitting."
+              : "Recorded permanently in the case decision history."}
+          </span>
           <div className="actions">
             {canAppeal ? (
               <button

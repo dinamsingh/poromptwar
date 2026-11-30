@@ -346,8 +346,50 @@ test("real HTTP supports HR offer issuance, org approval, multi-subject appeals 
   assert.equal(pageRes.status, 200);
   assert.equal(pageRes.headers.get("x-frame-options"), "DENY");
   assert.equal(pageRes.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(
+    pageRes.headers.get("cross-origin-opener-policy"),
+    "same-origin",
+  );
+  assert.match(
+    pageRes.headers.get("content-security-policy") || "",
+    /default-src 'self'/,
+  );
   assert.match(
     pageRes.headers.get("content-security-policy") || "",
     /frame-ancestors 'none'/,
   );
+
+  // Zero-PII public verification endpoint + advisory scanner
+  const pubPending = await fetch(base + "/api/verify?reference=OT-DEMO-1042", {
+    headers: { Cookie: c.cookie },
+  });
+  assert.equal(pubPending.status, 200);
+  const pendingBody = await pubPending.json();
+  assert.equal(pendingBody.found, true);
+  assert.equal(pendingBody.verified, false);
+  assert.equal(pendingBody.signatureValid, true);
+  assert.equal(pendingBody.auditChainValid, true);
+
+  const pubVerify = await fetch(base + "/api/verify?reference=OT-NOVA-3001", {
+    headers: { Cookie: c.cookie },
+  });
+  assert.equal(pubVerify.status, 200);
+  const pubBody = await pubVerify.json();
+  assert.equal(pubBody.found, true);
+  assert.equal(pubBody.verified, true);
+  assert.equal(pubBody.signatureValid, true);
+  assert.equal(pubBody.auditChainValid, true);
+  assert.equal("ctc" in pubBody, false);
+
+  const scanRes = await fetch(base + "/api/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: "Pay security deposit within 24 hours.",
+      senderEmail: "hr@gmail.com",
+    }),
+  });
+  assert.equal(scanRes.status, 200);
+  const scanJson = await scanRes.json();
+  assert.ok(scanJson.signals.length >= 1);
 });

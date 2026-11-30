@@ -1,5 +1,6 @@
 import type {
   AuditEntry,
+  AuditIntegrity,
   CandidateComparison,
   Case,
   CohortMetric,
@@ -14,6 +15,12 @@ import type {
 export type EnrichedOffer = IssuedOffer & {
   issuerName: string;
   verification: string;
+};
+
+export type HoldingSummary = {
+  status: "Consent required" | "Consent active" | "No current offer";
+  holdsActiveOffer: boolean | null;
+  verifiedCount: number | null;
 };
 
 export type View = {
@@ -32,6 +39,8 @@ export type View = {
   notifications?: Notification[];
   unreadNotifications?: number;
   audit?: AuditEntry[];
+  auditIntegrity?: AuditIntegrity;
+  holdingSummary?: HoldingSummary;
   restricted?: boolean;
   analytics?: CohortMetric[];
   comparison?: CandidateComparison[];
