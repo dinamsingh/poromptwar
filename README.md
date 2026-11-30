@@ -12,17 +12,17 @@ Production upgrade in progress: [operator setup and required access](docs/PRODUC
 
 Live demo: https://offertrust.singhdindayal394.workers.dev — full judge flow live-verified 29 Nov 2026 (extension + cloud browser). Reference OT-DEMO-1042, Asha / Neem Labs / Kite Works.
 
-| PS requirement | Implementation | Verified status |
-|---|---|---|
-| Candidate portal: upload, verified offers, status, consent control, activity history | `src/lib/domain.ts`: `upload`, `grant`, `revoke`, `lifecycle`, `view`; `src/app/page.tsx` candidate view | ✅ Live-verified: original Verified ₹12,00,000; Accept → Accepted; history lists request, disclosure, revocation |
-| HR / company portal: issue offers, verify submissions, check other offers, read authorised pay | `domain.ts`: `seed` (issuer record), `requestAccess`, `disclosure`; issuer view "Mark joined" / "Withdraw offer" | ✅ Live-verified: recruiter read shows only status + CTC `{1200000, INR, year}`; Joined via issuer |
-| Verification system: SHA-256 authenticity, unique ID, duplicate handling, statuses, audit trail | `domain.ts`: `upload` (SHA-256, one-receipt rule), `current`, `audit`; `src/lib/evidence.ts`: `compensationText` | ✅ Live-verified: exact SHA-256 match; re-verify returns the same receipt; statuses Verified / Pending Verification |
-| Transparency dashboard: verified offers by company/role, pay comparison, placement view | `domain.ts`: `analytics()` (groups ≥ 5 only); `page.tsx` "Placement snapshot" | ✅ Live-verified: 5 synthetic candidates, Neem Labs / Software Engineer / ₹12,00,000, median ₹10–16 LPA, small-group suppression note |
-| Blacklist / fraud: report, investigate, confirm/dismiss with reason, appeal, decision history | `domain.ts`: `report`, `decide`, `appeal`; restricted entry on confirm, lifted on successful appeal | ✅ Live-verified: case Confirmed with reason, appeal filed (Appealed), second case Dismissed |
-| Expected solution: working web app, role dashboards, upload + verify, fraud + blacklist, secure storage, simple UI | Next.js + TypeScript on Cloudflare Workers; Supabase (16 tables, private `offer-documents` bucket); role personas | ✅ Live-verified end to end; secure storage is the private bucket + server-side field allowlist |
-| AI innovation: live model extraction with validated quotes | `evidence.ts`: `extractEvidence` → Groq (`openai/gpt-oss-120b`), `validateEvidence` checks every quote against source text | ✅ Live-verified: source "Live AI", CTC ₹18,00,000, fixed ₹16,00,000, variable ₹2,00,000, difference ₹6,00,000, exact quotes |
-| Real auth / registration (candidate, HR, company) | Supabase Auth + RLS + org-onboarding migrations (`supabase/migrations/202611290001–4`); `PRIVATE_AUTH_ENABLED=false`, `/api/private` returns 503 | ⚠️ Foundation ready, demo is synthetic: no real signup in the demo; personas switch inside a per-visitor sandbox cookie |
-| Blockchain immutable records | — | ❌ Not implemented (optional in PS) |
+| PS requirement                                                                                                | Implementation                                                                                                                                   | Verified status                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate portal: upload, verified offers, status, consent control, comparison, notifications                 | `src/lib/domain.ts`: `upload`, `grant`, `revoke`, `lifecycle`, `view`, `markNotificationsRead`; `src/components/CandidatePortal.tsx`             | ✅ Live-verified: original Verified ₹12,00,000; Accept → Accepted; compensation comparison vs anonymized cohort; persistent unread notifications                     |
+| HR / company portal: org verification, issue offers, verify submissions, read authorised pay                  | `domain.ts`: `issueOffer`, `requestOrg`, `reviewOrg`, `requestAccess`, `disclosure`; `src/components/IssuerPortal.tsx`                           | ✅ Live-verified: approved org issues unique offers bound to master SHA-256; pending orgs blocked until admin approval; recruiter read returns only consented fields |
+| Verification system: SHA-256 authenticity, unique ID, duplicate handling, statuses, audit trail               | `domain.ts`: `upload` (one-receipt rule), `offerVerification`, `audit`; `src/lib/evidence.ts`: `compensationText`                                | ✅ Live-verified: exact SHA-256 match; re-verify returns same receipt; `Verified`/`Pending`/`Rejected`/`Expired` independent of employment `Declined`/`Withdrawn`    |
+| Transparency dashboard: verified offers by company/role, pay comparison, placement & admin view               | `src/lib/analytics.ts`: `analytics()` (groups ≥ 5, exact median), `candidateComparison()`; `src/components/TransparencyPanel.tsx`                | ✅ Live-verified: Company × Role aggregates for Placement, Candidate comparison, and Admin/Reviewer; small groups `< 5` suppressed server-side                       |
+| Blacklist / fraud: report, investigate, confirm/dismiss with reason, multi-subject appeals, history           | `domain.ts`: `report`, `decide`, `appeal`, `isRestricted`; `src/components/CaseCard.tsx`                                                         | ✅ Live-verified: candidate, recruiter and company reports, active restrictions on Confirmed, affected-subject appeals, restriction lift on Overturned               |
+| Expected solution: modular web app, role dashboards, upload + verify, fraud + blacklist, secure storage, a11y | Next.js + TypeScript on Cloudflare Workers; Supabase (16 tables, private `offer-documents` bucket); modular `src/components/*`                   | ✅ Verified end-to-end with Playwright + `@axe-core/playwright` (WCAG 2.1 AA desktop & 390px mobile) + GitHub Actions CI                                             |
+| AI innovation: live model extraction with validated quotes                                                    | `evidence.ts`: `extractEvidence` → Groq (`openai/gpt-oss-120b`), `validateEvidence` checks every quote and per-quote period                      | ✅ Live-verified: source "Live AI", CTC ₹18,00,000, fixed ₹16,00,000, variable ₹2,00,000, difference ₹6,00,000, exact quotes                                         |
+| Real auth / registration (candidate, HR, company)                                                             | Supabase Auth + RLS + org-onboarding migrations (`supabase/migrations/202611290001–4`); `PRIVATE_AUTH_ENABLED=false`, `/api/private` returns 503 | ⚠️ Foundation ready, demo is synthetic: no real signup in the demo; personas switch inside a per-visitor sandbox cookie                                              |
+| Blockchain immutable records                                                                                  | —                                                                                                                                                | ❌ Not implemented (optional in PS)                                                                                                                                  |
 
 Fictional demo data. Click **Try demo → Verify original** for Asha’s issuer-bound ₹12 LPA receipt. Switch to **Recruiter**, use Asha’s request code, request access; **Candidate** grants only CTC. Recruiter’s actual JSON contains only CTC and INR/year units. Revoke, read again: **Consent required**, no salary fields. Upload the **changed copy → Reviewer → Extract** to compare ₹18 LPA with ₹12 LPA and the ₹6 LPA difference, including exact PDF quotes.
 
@@ -57,15 +57,13 @@ npm run test:e2e
 
 ## Configure real generative extraction
 
-Set `OPENAI_API_KEY` privately in `.env.local` or the server’s secret manager. Do not paste it into chat or commit it. Optional `OPENAI_MODEL=gpt-4.1-mini`; `AI_GLOBAL_DAILY_LIMIT=100`. Restart the app after changing environment variables.
+Set `GROQ_API_KEY` privately in `.env.local` or Cloudflare Worker secrets (`wrangler secret put GROQ_API_KEY`). Do not paste it into chat or commit it. Optional `GROQ_MODEL=openai/gpt-oss-120b`; `AI_GLOBAL_DAILY_LIMIT=100`. Restart the app after changing environment variables.
 
 ```bash
 npm run ai:check
 ```
 
-This sends only the compensation lines of both synthetic PDFs to OpenAI’s Responses API, requests strict structured output, validates the exact quotes and numeric support, and prints explicitly fictional evidence. It exits 2 for an absent key and 1 if no valid live model result is accepted. No fixture answer or `expected.json` is used as model output. `store: false`, no model tools, 18-second request timeout, six extractions per scenario, and a shared daily cap. A missing key, timeout or invalid quote yields a usable, truthfully labeled manual-review result. No model can verify an issuer, sanction a subject or edit the official compensation.
-
-Model integration follows the [official Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) and [structured output documentation](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses). Live provider behavior remains unverified until a credentialed run succeeds.
+This sends only the compensation lines of both synthetic PDFs to Groq's chat-completions endpoint (`https://api.groq.com/openai/v1/chat/completions`), requests strict JSON output, validates exact quotes, per-quote period consistency and numeric support, and asserts `₹12,00,000` original vs `₹18,00,000` submitted (`₹6,00,000` discrepancy). No fixture answer or `expected.json` is used as model output. No model tools, 18-second request timeout, six extractions per scenario, and a shared daily cap. A missing key, timeout or invalid quote yields a usable, truthfully labeled manual-review result. No model can verify an issuer, sanction a subject or edit the official compensation.
 
 ## Persistence and authorization
 
@@ -98,7 +96,7 @@ The current tunnel URL is checked, but is not durable hosting. Deploy the includ
 
 ```bash
 # Set APP_ORIGIN=https://your-stable-domain in an uncommitted .env file.
-# Set OPENAI_API_KEY there only if enabling real model extraction.
+# Set GROQ_API_KEY there only if enabling real model extraction.
 docker compose up --build -d
 curl https://your-stable-domain/api/health
 TEST_URL=https://your-stable-domain npm test

@@ -1,4 +1,16 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+async function expectZeroAxeViolations(page: Page, contextLabel: string) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    results.violations,
+    `${contextLabel} axe violations: ${JSON.stringify(results.violations.map((v) => ({ id: v.id, nodes: v.nodes.length })))}`,
+  ).toEqual([]);
+}
+
 test("fresh browser verifies, grants only CTC, revokes, and reviews real changed PDF", async ({
   page,
 }) => {
@@ -76,14 +88,116 @@ test("fresh browser verifies, grants only CTC, revokes, and reviews real changed
   await page.reload();
   await expect(changed.locator(".comparison")).toContainText("₹18,00,000");
 });
-test("mobile layout, keyboard entry and second visitor isolation", async ({
+
+test("HR issuance, org approval, notifications, transparency and multi-subject appeals work end to end", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try demo" }).click();
+  await page
+    .getByRole("button", { name: "Issuer Neem Labs", exact: true })
+    .click();
+  await page.getByLabel("Unique offer reference").fill("OT-DEMO-2099");
+  await page.getByRole("button", { name: "Issue official offer" }).click();
+  await expect(page.locator(".offerpanel")).toContainText("OT-DEMO-2099");
+
+  await page
+    .getByRole("button", { name: "Candidate Asha", exact: true })
+    .click();
+  await expect(page.locator(".notifications")).toContainText("OT-DEMO-2099");
+  await page.getByRole("button", { name: "Mark all read" }).click();
+  await expect(page.locator(".notifications")).not.toContainText("unread");
+  await page.getByLabel("Target offer reference").selectOption("OT-DEMO-2099");
+  await page
+    .getByRole("button", { name: "Verify original", exact: true })
+    .click();
+  await expect(page.locator(".comparisonlist")).toContainText("Neem Labs");
+
+  await page
+    .getByRole("button", { name: "Recruiter Kite Works", exact: true })
+    .click();
+  await page
+    .getByLabel("Interaction evidence")
+    .fill("Candidate shared contradictory compensation details verbally.");
+  await page.getByRole("button", { name: "Submit fraud report" }).click();
+
+  await page
+    .getByRole("button", { name: "Reviewer Demo admin", exact: true })
+    .click();
+  await expect(page.locator(".analyticsgrid")).toContainText("Neem Labs");
+  await page
+    .getByLabel("Admin verification reason")
+    .fill("Verified DNS TXT and incorporation certificate for Apex Systems.");
+  await page.getByRole("button", { name: "Approve organization" }).click();
+  await expect(
+    page.locator(".orgcard").filter({ hasText: "Apex Systems" }),
+  ).toContainText("Approved");
+
+  await page
+    .locator(".case")
+    .getByLabel("Reason / supporting explanation")
+    .fill("Reviewed documented evidence and confirmed report.");
+  await page
+    .locator(".case")
+    .getByRole("button", { name: "Confirm fraud" })
+    .click();
+
+  await page
+    .getByRole("button", { name: "Candidate Asha", exact: true })
+    .click();
+  await page
+    .getByLabel("Reason / supporting explanation")
+    .first()
+    .fill("Providing verified employer confirmation to resolve report.");
+  await page.getByRole("button", { name: "Submit appeal" }).click();
+
+  await page
+    .getByRole("button", { name: "Reviewer Demo admin", exact: true })
+    .click();
+  await page
+    .locator(".case")
+    .getByLabel("Reason / supporting explanation")
+    .fill("Employer confirmation accepted; lifting restriction now.");
+  await page
+    .locator(".case")
+    .getByRole("button", { name: "Allow appeal & lift restriction" })
+    .click();
+  await expect(page.locator(".case")).toContainText("Overturned");
+});
+
+test("mobile layout, keyboard entry, second visitor isolation, and WCAG 2.1 AA axe-core across all roles", async ({
   browser,
 }) => {
+  const desktopContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+  });
+  const dPage = await desktopContext.newPage();
+  await dPage.goto("/");
+  await expectZeroAxeViolations(dPage, "Landing [desktop]");
+  await dPage.getByRole("button", { name: "Try demo" }).focus();
+  await dPage.keyboard.press("Enter");
+  await expect(
+    dPage.getByRole("heading", { name: "Your next move, verified." }),
+  ).toBeVisible();
+
+  for (const roleLabel of [
+    "Candidate Asha",
+    "Recruiter Kite Works",
+    "Issuer Neem Labs",
+    "Reviewer Demo admin",
+    "Placement Group insights",
+  ]) {
+    await dPage.getByRole("button", { name: roleLabel, exact: true }).click();
+    await expectZeroAxeViolations(dPage, `${roleLabel} [desktop]`);
+  }
+  await desktopContext.close();
+
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
   });
   const p = await context.newPage();
   await p.goto("/");
+  await expectZeroAxeViolations(p, "Landing [mobile]");
   await p.getByRole("button", { name: "Try demo" }).focus();
   await p.keyboard.press("Enter");
   await expect(
@@ -97,8 +211,25 @@ test("mobile layout, keyboard entry and second visitor isolation", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  await expectZeroAxeViolations(p, "Candidate [mobile]");
   await p.getByRole("button", { name: "Verify original", exact: true }).click();
   await expect(p.locator(".submission")).toHaveCount(1);
+
+  for (const roleLabel of [
+    "Recruiter Kite Works",
+    "Issuer Neem Labs",
+    "Reviewer Demo admin",
+    "Placement Group insights",
+  ]) {
+    await p.getByRole("button", { name: roleLabel, exact: true }).click();
+    expect(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await expectZeroAxeViolations(p, `${roleLabel} [mobile]`);
+  }
+
   const other = await browser.newContext();
   const o = await other.newPage();
   await o.goto("/");

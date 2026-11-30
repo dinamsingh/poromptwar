@@ -2,9 +2,9 @@
 :root {
   --green: #24634a;
   --dark: #142e26;
-  --ink: #24352e;
-  --muted: #7a827c;
-  --line: #e6e9e3;
+  --ink: #1e2d27;
+  --muted: #4b594f;
+  --line: #dce1d7;
   --bg: #f6f7f3;
 }
 * {
@@ -90,7 +90,7 @@ a {
   text-decoration: none;
 }
 p {
-  color: #748077;
+  color: #4b594f;
   line-height: 1.7;
   margin: 8px 0 20px;
 }
@@ -189,7 +189,7 @@ svg {
   font-size: 9px;
   letter-spacing: 1.5px;
   margin: 0 12px 15px;
-  color: #8ba194;
+  color: #b4c7bc;
 }
 .navitem {
   display: flex;
@@ -229,7 +229,7 @@ svg {
 }
 .sidebar-bottom p {
   font-size: 11px;
-  color: #92a799;
+  color: #b6cabd;
   line-height: 1.8;
   margin: 10px 0 30px;
 }
@@ -238,7 +238,7 @@ svg {
   padding-top: 20px;
   font-size: 8px;
   letter-spacing: 1.2px;
-  color: #83998c;
+  color: #a9bfb1;
 }
 .main {
   margin-left: 232px;
@@ -258,11 +258,11 @@ svg {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #889086;
+  color: #4b594f;
 }
 .topbar strong {
-  color: #455248;
-  font-weight: 500;
+  color: #2f3d33;
+  font-weight: 600;
 }
 .topright {
   display: flex;
@@ -271,7 +271,7 @@ svg {
 }
 .fiction {
   font-size: 10px;
-  color: #6a7668;
+  color: #455447;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -279,12 +279,12 @@ svg {
 .fiction > span {
   width: 5px;
   height: 5px;
-  background: #83a66e;
+  background: #477836;
   border-radius: 100%;
 }
 .iconbutton {
   background: none;
-  color: #73806f;
+  color: #435240;
   border: 0;
   font-size: 10px;
   padding: 6px;
@@ -303,7 +303,7 @@ svg {
   place-items: center;
   font-size: 10px;
   font-weight: 700;
-  color: #687d51;
+  color: #364b25;
 }
 main {
   max-width: 1390px;
@@ -314,7 +314,7 @@ main {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 1.6px;
-  color: #6e856d;
+  color: #3f5740;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -323,7 +323,7 @@ main {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #7d9e6b;
+  background: #477836;
 }
 .page-heading {
   display: flex;
@@ -337,7 +337,7 @@ main {
 }
 .edition {
   font-size: 9px;
-  color: #8a9389;
+  color: #4b594f;
   letter-spacing: 1px;
 }
 .panel {
@@ -348,7 +348,7 @@ main {
   margin-bottom: 22px;
 }
 .rolebar {
-  border: 1px solid #e3e8de;
+  border: 1px solid #d5ddd0;
   border-radius: 8px;
   background: #fff;
   display: flex;
@@ -362,7 +362,7 @@ main {
   padding: 10px 14px;
   font-size: 8px;
   letter-spacing: 1px;
-  color: #85907f;
+  color: #485645;
   border-right: 1px solid var(--line);
   margin-right: 7px;
 }
@@ -372,7 +372,7 @@ main {
   gap: 4px;
 }
 .roletabs button {
-  color: #73816f;
+  color: #42523f;
   background: transparent;
   border: 1px solid transparent;
   flex: 1;
@@ -386,21 +386,21 @@ main {
 .roletabs button small {
   font-size: 8px;
   font-weight: 400;
-  opacity: 0.8;
+  opacity: 0.9;
 }
 .roletabs button:hover {
   background: #f6f8f3;
 }
 .roletabs button.selected {
-  border-color: #dce5d4;
-  background: #f0f5e9;
-  color: #315738;
+  border-color: #c8d7bd;
+  background: #ecf4e3;
+  color: #214528;
 }
 .demobanner {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #6b7f61;
+  color: #3f5539;
   font-size: 10px;
   padding: 9px 3px 20px;
 }
@@ -408,7 +408,7 @@ main {
   margin-left: auto;
   font-size: 8px;
   letter-spacing: 1px;
-  color: #8b977f;
+  color: #485645;
 }
 .metrics {
   display: grid;
@@ -429,8 +429,8 @@ main {
 .metrics > div > span {
   font-size: 9px;
   letter-spacing: 1px;
-  color: #8a9587;
-  font-weight: 500;
+  color: #4b594f;
+  font-weight: 600;
 }
 .metrics strong {
   display: flex;
@@ -445,12 +445,12 @@ main {
   font:
     400 10px "DM Sans",
     sans-serif;
-  color: #8d9788;
+  color: #4b594f;
 }
 .metrics .privacy {
   font-size: 19px;
   gap: 9px;
-  color: #426c47;
+  color: #2c5733;
 }
 .privacy .metricnote {
   margin-left: auto;
@@ -478,7 +478,7 @@ main {
   font-size: 11px;
 }
 .muted {
-  color: #8b9489;
+  color: #4b594f;
   font-size: 11px;
 }
 .companyrow {
@@ -531,22 +531,22 @@ main {
   align-items: center;
   gap: 6px;
   background: #f1f3ee;
-  color: #788271;
+  color: #43503f;
   font-size: 9px;
   border-radius: 5px;
   padding: 6px 9px;
   white-space: nowrap;
-  border: 1px solid #e8ede0;
+  border: 1px solid #d9dfd1;
 }
 .green {
-  background: #eff5e7;
-  color: #608044;
-  border-color: #e2ebd5;
+  background: #eaf3df;
+  color: #2c5425;
+  border-color: #cfe0bd;
 }
 .amber {
-  background: #fcf5e6;
-  color: #a0782e;
-  border-color: #f0e5c9;
+  background: #fcf4df;
+  color: #7c4f0a;
+  border-color: #ebd9b0;
 }
 .jobrow {
   margin: 24px 0 20px;
@@ -558,7 +558,7 @@ main {
   display: block;
   margin-top: 5px;
   font-size: 10px;
-  color: #87917f;
+  color: #4b594f;
 }
 .salary {
   border-top: 1px solid var(--line);
@@ -567,7 +567,7 @@ main {
 }
 .salary > div > span {
   font-size: 8px;
-  color: #7e8c76;
+  color: #4b594f;
   letter-spacing: 0.9px;
 }
 .salary > div > strong {
@@ -582,7 +582,7 @@ main {
   font:
     400 11px "DM Sans",
     sans-serif;
-  color: #85917e;
+  color: #4b594f;
 }
 .salarybreak {
   display: flex;
@@ -599,7 +599,7 @@ main {
     600 12px Manrope,
     sans-serif;
   margin-top: 5px;
-  color: #52644c;
+  color: #364732;
 }
 .offermeta {
   display: flex;
@@ -607,14 +607,14 @@ main {
   padding: 18px 0;
 }
 .offermeta span {
-  color: #929b8c;
+  color: #4b594f;
   font-size: 9px;
 }
 .offermeta strong {
   display: block;
-  color: #5c6b55;
+  color: #2f3e2a;
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   margin-top: 7px;
 }
 .receiptfoot {
@@ -624,7 +624,7 @@ main {
   background: #f5f8f0;
   border-radius: 5px;
   font-size: 9px;
-  color: #799165;
+  color: #3a562c;
   padding: 10px;
   line-height: 1.6;
 }
@@ -656,10 +656,10 @@ main {
 .dropzone {
   padding: 20px 10px;
   background: #fafbf7;
-  border: 1px dashed #d6dfca;
+  border: 1px dashed #c8d3bb;
   border-radius: 7px;
   text-align: center;
-  color: #92a07e;
+  color: #46573b;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -667,7 +667,7 @@ main {
 }
 .dropzone label {
   font-size: 10px;
-  color: #6e805e;
+  color: #3b5030;
   cursor: pointer;
   margin: 5px 0 0;
 }
@@ -681,7 +681,7 @@ main {
 }
 .dropzone small {
   font-size: 8px;
-  color: #9aa58e;
+  color: #4b594f;
 }
 .samplebuttons {
   display: flex;
@@ -707,7 +707,7 @@ main {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #8a9977;
+  color: #375a31;
 }
 .receipts .submission {
   padding: 15px 0;
@@ -719,7 +719,7 @@ main {
 }
 .submission code {
   font-size: 9px;
-  color: #8c9685;
+  color: #4b594f;
   overflow-wrap: anywhere;
 }
 .spread {
@@ -844,7 +844,7 @@ fieldset {
 .activity time {
   margin-left: auto;
   font-size: 9px;
-  color: #99a18f;
+  color: #4b594f;
 }
 .empty {
   display: flex;
@@ -853,13 +853,13 @@ fieldset {
   flex-direction: column;
   gap: 12px;
   padding: 50px 25px;
-  color: #899780;
+  color: #4b594f;
 }
 .empty.small {
   padding: 30px 15px;
   font-size: 11px;
   background: #fafbf7;
-  border: 1px dashed #e0e7d8;
+  border: 1px dashed #d3dcc8;
   border-radius: 6px;
 }
 .comparison {
@@ -876,7 +876,7 @@ fieldset {
 .comparison span {
   font-size: 8px;
   letter-spacing: 0.7px;
-  color: #7c8c70;
+  color: #46573f;
 }
 .comparison strong {
   display: block;
@@ -887,14 +887,14 @@ fieldset {
 }
 .comparison small {
   font-size: 9px;
-  color: #86967c;
+  color: #4b594f;
 }
 .comparison .difference {
   background: #fff9ed;
   border-color: #f3e7cb;
 }
 .difference strong {
-  color: #ad7d2a;
+  color: #855200;
 }
 .reviewintro {
   display: flex;
@@ -921,26 +921,31 @@ fieldset {
 .evidence p {
   font-size: 11px;
 }
-.case {
+.case,
+.orgcard {
   border-top: 1px solid var(--line);
   padding: 20px 0;
 }
 .case p,
-.case blockquote {
+.case blockquote,
+.orgcard p,
+.orgcard blockquote {
   font-size: 12px;
 }
 .casehistory {
   font-size: 11px;
-  color: #77866d;
+  color: #43533c;
   line-height: 1.9;
 }
-.case blockquote {
+.case blockquote,
+.orgcard blockquote {
   margin: 10px 0;
   background: #f7f9f2;
   padding: 12px;
   border-radius: 5px;
 }
-.case textarea {
+.case textarea,
+.orgcard textarea {
   margin: 8px 0;
 }
 .disclosure {
@@ -954,11 +959,12 @@ fieldset {
   overflow: auto;
   max-width: 100%;
 }
+.disclosure h3,
 .disclosure h4 {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #86967a;
+  color: #46573c;
   margin-top: 25px;
 }
 .bigmoney {
@@ -971,7 +977,7 @@ fieldset {
 .bigmoney > span {
   font-size: 18px;
   font-weight: 500;
-  color: #90a07c;
+  color: #485b3a;
 }
 .analyticsgrid {
   max-width: 600px;
@@ -989,7 +995,7 @@ fieldset {
 }
 .cohort .spread {
   font-size: 12px;
-  color: #80906e;
+  color: #435535;
 }
 .rangebar {
   height: 10px;
@@ -1038,7 +1044,7 @@ footer {
   padding-top: 22px;
   margin-top: 35px;
   font-size: 9px;
-  color: #98a18e;
+  color: #4b594f;
 }
 footer span:first-child {
   display: flex;
@@ -1064,7 +1070,7 @@ footer span:first-child {
 .welcome > div > small {
   display: block;
   margin-top: 15px;
-  color: #8d9980;
+  color: #4b594f;
   font-size: 10px;
 }
 .welcome-receipt {
@@ -1116,7 +1122,7 @@ footer span:first-child {
   font:
     600 12px Manrope,
     sans-serif;
-  color: #a4b792;
+  color: #3f5740;
   display: block;
   margin-bottom: 25px;
 }
@@ -1400,4 +1406,66 @@ footer span:first-child {
 .manualdecision textarea {
   font-size: 12px;
   min-height: 65px;
+}
+.offeritem + .offeritem {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+  margin-top: 22px;
+}
+.notiflist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.notiflist li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.notiflist li:last-child {
+  border-bottom: 0;
+}
+.notiflist p {
+  font-size: 11px;
+  margin: 4px 0 0;
+}
+.comparisonlist {
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.comparisonlist h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.orglist {
+  margin-bottom: 14px;
+}
+.skiplink {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  background: var(--dark);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.skiplink:focus {
+  left: 12px;
+}
+@media (forced-colors: active) {
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }

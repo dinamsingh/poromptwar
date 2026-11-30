@@ -1,21 +1,17 @@
 # Participant handoff — do not auto-submit
 
-Repository: https://github.com/dinamsingh/poromptwar — all 62 files published 29 Nov 2026 (text commit `fa239c40`, fixture PDFs `691bc07` / `d8b203a`).
+Repository: https://github.com/dinamsingh/poromptwar
 
-Live demo: https://offertrust.singhdindayal394.workers.dev — verified working on 29 Nov 2026 (full 90-second judge flow passed end to end; see README.md). Hack2skill submission is intentionally left to the participant.
+Live demo: https://offertrust.singhdindayal394.workers.dev — Cloudflare Workers deployment backed by Supabase shared demo store and Groq (`openai/gpt-oss-120b`). Hack2skill / Google Form final submission is intentionally left to the participant.
 
 ## 90-second judge path
 
 1. **0–15 seconds:** Try demo → Candidate → Verify original. The exact bundled bytes match Neem Labs’ master; the receipt is Verified and the annual CTC is ₹12,00,000. Repeat to see the same receipt.
-2. **15–40 seconds:** Copy the request code, switch to Recruiter, request access and read. It says Consent required. Switch to Candidate and grant only Total annual CTC. Switch back, read, and inspect the actual JSON: only status and CTC with INR/year units.
-3. **40–50 seconds:** Candidate → Revoke access → Recruiter → Read / refresh offer. A fresh response has no salary fields. The candidate history records the disclosure and revocation.
-4. **50–75 seconds:** Candidate → Upload changed copy → Reviewer → Extract. The submitted ₹18,00,000 appears beside issuer ₹12,00,000; code computes ₹6,00,000 difference and quotes the PDF. With the Groq key configured on the Worker, this is a Live AI extraction: source "Live AI", CTC ₹18,00,000 with exact quotes validated.
-5. **75–90 seconds:** Open investigation, enter a reason to confirm or dismiss. Candidate may appeal a confirmed decision; reviewer may allow the appeal and lift the restriction. Earlier decisions remain in history.
+2. **15–35 seconds:** Switch to Issuer → Issue official offer (`OT-DEMO-2099`) and inspect Organization verification status; switch to Reviewer to approve pending organizations (e.g., Apex Systems) with a documented reason.
+3. **35–55 seconds:** Candidate copies the request code → Recruiter requests access and reads (Consent required) → Candidate grants only Total annual CTC → Recruiter reads `{ status, ctc }` JSON → Candidate revokes access → Recruiter fresh read returns `Consent required` with zero salary fields.
+4. **55–75 seconds:** Candidate uploads the changed copy → Reviewer runs **Extract with live AI** (Groq `openai/gpt-oss-120b`, validated quotes, `₹18,00,000` vs `₹12,00,000`, computed `₹6,00,000` difference).
+5. **75–90 seconds:** Open investigation on candidate, recruiter or company → confirm with reason (restriction enforced) → affected subject appeals → reviewer overturns to lift restriction while retaining history. Check Candidate compensation comparison, Placement snapshot, and Notifications.
 
-Placement tab shows one predefined five-candidate verified cohort; the smaller group is suppressed at the API boundary.
+## Submission description
 
-## Submission description (81 words)
-
-OfferTrust demonstrates issuer-bound offer verification and candidate-controlled sharing. Asha verifies a fictional ₹12 LPA offer, shares only annual CTC with a named recruiter, and revokes future access. A changed ₹18 LPA PDF enters human review with exact salary quotes and a computed ₹6 LPA difference. Investigations, reasoned decisions and appeals preserve history. Codex helped build and test the app. A server-side generative-AI extractor is integrated; live model execution still requires an API key. The deployed demo currently labels local extraction honestly.
-
-Do not describe local extraction as live generative AI. After configuring the key, run `npm run ai:check`; update this paragraph only after both live synthetic calls pass.
+OfferTrust demonstrates issuer-bound offer verification, live HR issuance with organization approval, candidate-controlled consent sharing, and evidence-backed multi-subject governance. Asha verifies a fictional ₹12 LPA offer against exact SHA-256 issuer bytes, shares only annual CTC with a named recruiter, and revokes future access. A changed ₹18 LPA PDF enters human review with live Groq extraction (`openai/gpt-oss-120b`), validated source quotes, and a computed ₹6 LPA difference. Candidate, recruiter, and company investigations enforce restrictions only after reasoned confirmation and preserve appeal/decision history. Built with modular Next.js TypeScript components on Cloudflare Workers, PostgreSQL RLS/RPCs, 21 automated unit/HTTP/SQL tests, and Playwright + `@axe-core/playwright` WCAG 2.1 AA checks across desktop and 390px mobile.

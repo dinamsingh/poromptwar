@@ -233,3 +233,121 @@ test("real auth stays closed without production config and ignores public demo p
   });
   assert.equal(csrf.status, 403);
 });
+
+test("real HTTP supports HR offer issuance, org approval, multi-subject appeals and notifications", async () => {
+  const c = new Client();
+  await c.action({ action: "start" });
+  // Candidate cannot issue offer or approve org
+  await c.action({ action: "role", role: "issuer" });
+  const pendingOrg = await c.action({
+    action: "requestOrg",
+    name: "Nova Labs",
+    domain: "novalabs.example",
+    evidenceNote: "Domain TXT verification token and registry record.",
+  });
+  assert.equal(pendingOrg.status, 200);
+  // Issuer cannot approve own org
+  assert.equal(
+    (
+      await c.action({
+        action: "reviewOrg",
+        orgId: pendingOrg.body.id,
+        approve: true,
+        reason: "Self-approval attempt must be rejected.",
+      })
+    ).status,
+    403,
+  );
+  // Reviewer approves org
+  await c.action({ action: "role", role: "reviewer" });
+  const approved = await c.action({
+    action: "reviewOrg",
+    orgId: pendingOrg.body.id,
+    approve: true,
+    reason: "Confirmed DNS TXT ownership and corporate registry.",
+  });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.approved, true);
+
+  // Issuer issues new offer for approved org
+  await c.action({ action: "role", role: "issuer" });
+  const issued = await c.action({
+    action: "issueOffer",
+    issuerId: pendingOrg.body.id,
+    reference: "OT-NOVA-3001",
+    role: "Platform Engineer",
+    ctc: 1500000,
+    fixed: 1300000,
+    variable: 200000,
+  });
+  assert.equal(issued.status, 200);
+  assert.equal(issued.body.reference, "OT-NOVA-3001");
+
+  // Candidate verifies original PDF against OT-NOVA-3001 and marks notifications read
+  await c.action({ action: "role", role: "candidate" });
+  assert.ok((await c.get()).body.unreadNotifications >= 1);
+  await c.action({ action: "readNotifications" });
+  assert.equal((await c.get()).body.unreadNotifications, 0);
+
+  const form = new FormData();
+  form.set("reference", "OT-NOVA-3001");
+  form.set(
+    "file",
+    new File(
+      [readFileSync("fixtures/issuer-original.pdf")],
+      "issuer-original.pdf",
+      {
+        type: "application/pdf",
+      },
+    ),
+  );
+  const verifyNew = await fetch(base + "/api/demo", {
+    method: "POST",
+    headers: { Origin: base, Cookie: c.cookie },
+    body: form,
+  });
+  assert.equal(verifyNew.status, 200);
+  assert.equal((await verifyNew.json()).receipt.verification, "Verified");
+
+  // Recruiter fraud report -> confirmed -> restricted -> recruiter appeals -> overturned
+  const recReport = await c.action({
+    action: "report",
+    id: null,
+    evidence: "Recruiter misrepresented verified salary components in writing.",
+    subjectType: "recruiter",
+    subject: "recruiter",
+  });
+  assert.equal(recReport.status, 200);
+  await c.action({ action: "role", role: "reviewer" });
+  await c.action({
+    action: "decide",
+    id: recReport.body.id,
+    decision: "Confirmed",
+    reason: "Written communication confirms misleading claim.",
+  });
+  await c.action({ action: "role", role: "recruiter" });
+  assert.equal((await c.action({ action: "disclosure" })).status, 403);
+  await c.action({
+    action: "appeal",
+    id: recReport.body.id,
+    reason: "Clarified email thread and corrected candidate record.",
+  });
+  await c.action({ action: "role", role: "reviewer" });
+  await c.action({
+    action: "decide",
+    id: recReport.body.id,
+    decision: "Overturned",
+    reason: "Verified correction; restriction lifted.",
+  });
+  await c.action({ action: "role", role: "recruiter" });
+  assert.equal((await c.action({ action: "disclosure" })).status, 200);
+
+  const pageRes = await fetch(base + "/");
+  assert.equal(pageRes.status, 200);
+  assert.equal(pageRes.headers.get("x-frame-options"), "DENY");
+  assert.equal(pageRes.headers.get("x-content-type-options"), "nosniff");
+  assert.match(
+    pageRes.headers.get("content-security-policy") || "",
+    /frame-ancestors 'none'/,
+  );
+});

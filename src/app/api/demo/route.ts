@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { fixtureBytes } from "@/lib/fixtures.generated";
 import { z } from "zod";
 import { createScenario, read, mutate, limit } from "@/lib/store";
+import { allowedMutationOrigin } from "@/lib/live-config";
 import {
   Denied,
   view,
@@ -18,13 +19,19 @@ import {
   requireRole,
   audit,
   reviewSubmission,
+  issueOffer,
+  requestOrg,
+  reviewOrg,
+  markNotificationsRead,
   ORIGINAL_HASH,
   CHANGED_HASH,
   type Role,
 } from "@/lib/domain";
 import { compensationText, extractEvidence } from "@/lib/evidence";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
 const cookie = "ot_demo";
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, {
@@ -34,16 +41,18 @@ const json = (body: unknown, status = 200) =>
       Vary: "Cookie",
     },
   });
+
 async function token(req: NextRequest) {
   const t = req.cookies.get(cookie)?.value;
   if (!t || !(await read(t))) throw new Denied("Start a demo first.");
   return t;
 }
-import { allowedMutationOrigin } from "@/lib/live-config";
+
 function csrf(req: NextRequest) {
   if (!allowedMutationOrigin(req.headers.get("origin")))
     throw new Denied("Request origin rejected.");
 }
+
 const action = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("review"),
@@ -70,16 +79,20 @@ const action = z.discriminatedUnion("action", [
     recipient: z.enum(["recruiter", "other-recruiter"]),
     fields: z.array(z.enum(["existence", "ctc", "fixed", "variable"])).min(1),
     minutes: z.number().int().min(1).max(10080),
+    offerId: z.string().uuid().optional(),
   }),
   z.object({ action: z.literal("revoke"), id: z.string().uuid() }),
-  z.object({ action: z.literal("disclosure") }),
+  z.object({
+    action: z.literal("disclosure"),
+    offerId: z.string().uuid().optional(),
+  }),
   z.object({ action: z.literal("extract"), id: z.string().uuid() }),
   z.object({
     action: z.literal("report"),
-    id: z.string().uuid(),
+    id: z.string().uuid().nullable().optional(),
     evidence: z.string().min(12).max(2000),
     subjectType: z.enum(["candidate", "recruiter", "company"]),
-    subject: z.enum(["asha", "recruiter", "neem"]),
+    subject: z.string().min(2).max(40),
   }),
   z.object({
     action: z.literal("decide"),
@@ -95,8 +108,33 @@ const action = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("lifecycle"),
     value: z.enum(["Offered", "Accepted", "Declined", "Withdrawn", "Joined"]),
+    offerId: z.string().uuid().optional(),
   }),
+  z.object({
+    action: z.literal("issueOffer"),
+    issuerId: z.string().min(2).max(40).optional(),
+    reference: z.string().min(4).max(60),
+    role: z.string().min(2).max(80),
+    ctc: z.number().int().positive(),
+    fixed: z.number().int().nonnegative(),
+    variable: z.number().int().nonnegative(),
+    validDays: z.number().int().min(1).max(365).optional(),
+  }),
+  z.object({
+    action: z.literal("requestOrg"),
+    name: z.string().min(2).max(80),
+    domain: z.string().min(4).max(80),
+    evidenceNote: z.string().min(12).max(500),
+  }),
+  z.object({
+    action: z.literal("reviewOrg"),
+    orgId: z.string().min(2).max(40),
+    approve: z.boolean(),
+    reason: z.string().min(12).max(500),
+  }),
+  z.object({ action: z.literal("readNotifications") }),
 ]);
+
 function error(e: unknown) {
   if (e instanceof Denied) return json({ error: e.message }, 403);
   if (e instanceof z.ZodError)
@@ -104,6 +142,7 @@ function error(e: unknown) {
   const msg = e instanceof Error ? e.message : "Request failed";
   return json({ error: msg }, msg.startsWith("Rate limit") ? 429 : 400);
 }
+
 export async function GET(req: NextRequest) {
   try {
     const s = (await read(await token(req)))!;
@@ -112,6 +151,7 @@ export async function GET(req: NextRequest) {
     return error(e);
   }
 }
+
 export async function POST(req: NextRequest) {
   try {
     csrf(req);
@@ -243,15 +283,21 @@ export async function POST(req: NextRequest) {
         case "request":
           return requestAccess(s, body.code);
         case "grant":
-          return grant(s, body.recipient, body.fields, body.minutes);
+          return grant(
+            s,
+            body.recipient,
+            body.fields,
+            body.minutes,
+            body.offerId,
+          );
         case "revoke":
           return revoke(s, body.id);
         case "disclosure":
-          return disclosure(s);
+          return disclosure(s, body.offerId);
         case "report":
           return report(
             s,
-            body.id,
+            body.id ?? null,
             body.evidence,
             body.subjectType,
             body.subject,
@@ -261,8 +307,16 @@ export async function POST(req: NextRequest) {
         case "appeal":
           return appeal(s, body.id, body.reason);
         case "lifecycle":
-          lifecycle(s, body.value);
+          lifecycle(s, body.value, body.offerId);
           return { status: "Updated" };
+        case "issueOffer":
+          return issueOffer(s, body);
+        case "requestOrg":
+          return requestOrg(s, body.name, body.domain, body.evidenceNote);
+        case "reviewOrg":
+          return reviewOrg(s, body.orgId, body.approve, body.reason);
+        case "readNotifications":
+          return markNotificationsRead(s);
       }
     });
     return json(result);

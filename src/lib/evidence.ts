@@ -1,6 +1,7 @@
 import { getDocumentProxy } from "unpdf";
 import { z } from "zod";
-import type { Evidence } from "./domain";
+import type { Evidence } from "./types";
+
 export async function compensationText(bytes: Buffer) {
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
   let text = "";
@@ -35,6 +36,7 @@ export async function compensationText(bytes: Buffer) {
     throw new Error("No selectable compensation text. Manual review required.");
   return lines.join("\n").slice(0, 4000);
 }
+
 export function localEvidence(
   text: string,
   note = "No model key configured. Local text extraction is shown for human review; this is not a live AI result.",
@@ -53,6 +55,7 @@ export function localEvidence(
     note,
   };
 }
+
 const term = z.object({
   amount: z.number().int().nonnegative().nullable(),
   currency: z.enum(["INR"]).nullable(),
@@ -60,6 +63,39 @@ const term = z.object({
   quote: z.string().nullable(),
 });
 const output = z.object({ ctc: term, fixed: term, variable: term });
+
+const ANNUAL_RE = /\b(annual|per year|yearly|per annum|p\.?a\.?)\b/i;
+const MONTHLY_RE = /\b(monthly|per month|p\.?m\.?)\b/i;
+
+function resolvePeriodSupport(
+  quote: string,
+  text: string,
+  period: "year" | "month",
+): boolean {
+  const quoteHasAnnual = ANNUAL_RE.test(quote);
+  const quoteHasMonthly = MONTHLY_RE.test(quote);
+  if (quoteHasAnnual && quoteHasMonthly) return false;
+  if (quoteHasAnnual) return period === "year";
+  if (quoteHasMonthly) return period === "month";
+
+  // Check the exact source line containing the quote first.
+  const lines = text.split("\n");
+  const matchedLine = lines.find((line) => line.includes(quote));
+  if (matchedLine) {
+    const lineAnnual = ANNUAL_RE.test(matchedLine);
+    const lineMonthly = MONTHLY_RE.test(matchedLine);
+    if (lineAnnual && lineMonthly) return false;
+    if (lineAnnual) return period === "year";
+    if (lineMonthly) return period === "month";
+  }
+
+  // Only fall back to governing document-level period lines when unambiguous across the whole text.
+  const docAnnual = lines.some((l) => ANNUAL_RE.test(l));
+  const docMonthly = lines.some((l) => MONTHLY_RE.test(l));
+  if (docAnnual && docMonthly) return false;
+  return period === "year" ? docAnnual : docMonthly;
+}
+
 export function validateEvidence(raw: unknown, text: string): Evidence {
   const result = output.parse(raw);
   const values: Record<string, number | null> = {};
@@ -85,13 +121,11 @@ export function validateEvidence(raw: unknown, text: string): Evidence {
           ? /fixed/i
           : /variable/i;
     const number = t.quote.match(/INR\s*([\d,]+(?:\.\d+)?)/i);
-    const unit =
-      t.period === "year" ? /annual|per year|yearly/i : /monthly|per month/i;
     if (
       !label.test(t.quote) ||
       !number ||
       Number(number[1].replaceAll(",", "")) !== t.amount ||
-      !unit.test(text)
+      !resolvePeriodSupport(t.quote, text, t.period)
     )
       throw new Error("Quote does not support normalized amount.");
     values[key] = t.period === "month" ? t.amount * 12 : t.amount;
@@ -109,6 +143,7 @@ export function validateEvidence(raw: unknown, text: string): Evidence {
       : "Live generative extraction; exact quotes validated against compensation text. Human review required.",
   };
 }
+
 async function extractWithGroq(text: string): Promise<Evidence> {
   const response = await fetch(
     "https://api.groq.com/openai/v1/chat/completions",
@@ -141,11 +176,12 @@ async function extractWithGroq(text: string): Promise<Evidence> {
   if (!value) throw new Error("No model output");
   return validateEvidence(JSON.parse(value), text);
 }
+
 const MODEL_UNAVAILABLE_NOTE =
   "Model unavailable, timed out or returned unsupported quotes. Submission retained for manual review. No live AI result was accepted.";
 
 export async function extractEvidence(text: string): Promise<Evidence> {
-  // Owner decision 29 Nov 2026: Groq is the only live model provider.
+  // Groq is the sole live model provider.
   if (!process.env.GROQ_API_KEY) return localEvidence(text);
   try {
     return await extractWithGroq(text);

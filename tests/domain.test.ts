@@ -16,6 +16,11 @@ import {
   lifecycle,
   view,
   analytics,
+  computeMedian,
+  issueOffer,
+  requestOrg,
+  reviewOrg,
+  markNotificationsRead,
   ORIGINAL_HASH,
   CHANGED_HASH,
 } from "../src/lib/domain";
@@ -176,12 +181,15 @@ test("model failure is honest manual review and quote validation rejects halluci
   const text = await compensationText(
     readFileSync("fixtures/candidate-copy.pdf"),
   );
-  const originalKey = process.env.OPENAI_API_KEY;
-  delete process.env.OPENAI_API_KEY;
-  const e = await extractEvidence(text);
-  if (originalKey) process.env.OPENAI_API_KEY = originalKey;
-  assert.equal(e.source, "Local text • manual review");
-  assert.equal(e.ctc, 1800000);
+  const originalKey = process.env.GROQ_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  try {
+    const e = await extractEvidence(text);
+    assert.equal(e.source, "Local text • manual review");
+    assert.equal(e.ctc, 1800000);
+  } finally {
+    if (originalKey !== undefined) process.env.GROQ_API_KEY = originalKey;
+  }
   const unknown = { amount: null, currency: null, period: null, quote: null };
   const term = {
     amount: 1800000,
@@ -211,10 +219,281 @@ test("model failure is honest manual review and quote validation rejects halluci
     ),
   );
 });
-test("analytics exposes groups of five, no individuals or small groups", () => {
+test("analytics exposes groups of five, fixes even-group median, and hides individuals", () => {
   const a = analytics();
   assert.equal(a.length, 1);
   assert.equal(a[0].sampleSize, 5);
   assert.equal(a[0].median, 1200000);
   assert.equal(JSON.stringify(a).includes("candidate"), false);
+
+  assert.equal(computeMedian([1000000, 1200000, 1400000, 1800000]), 1300000);
+  const evenCohort = analytics([
+    {
+      candidate: "a1",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1000000,
+      verified: true,
+    },
+    {
+      candidate: "a2",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1100000,
+      verified: true,
+    },
+    {
+      candidate: "a3",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1200000,
+      verified: true,
+    },
+    {
+      candidate: "a4",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1400000,
+      verified: true,
+    },
+    {
+      candidate: "a5",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1600000,
+      verified: true,
+    },
+    {
+      candidate: "a6",
+      company: "Apex Systems",
+      role: "Analyst",
+      ctc: 1900000,
+      verified: true,
+    },
+  ]);
+  assert.equal(evenCohort.length, 1);
+  assert.equal(evenCohort[0].sampleSize, 6);
+  assert.equal(evenCohort[0].median, 1300000);
+});
+
+test("HR issues new offer, org verification gates issuance, and candidate verifies against it", () => {
+  const s = seed();
+  assert.throws(() =>
+    issueOffer(s, {
+      reference: "OT-DEMO-2099",
+      role: "Backend Engineer",
+      ctc: 1500000,
+      fixed: 1300000,
+      variable: 200000,
+    }),
+  );
+  s.role = "issuer";
+  // Unapproved org cannot issue
+  assert.throws(() =>
+    issueOffer(s, {
+      issuerId: "apex",
+      reference: "OT-APEX-3001",
+      role: "Analyst",
+      ctc: 1000000,
+      fixed: 900000,
+      variable: 100000,
+    }),
+  );
+  // Duplicate reference rejected
+  assert.throws(() =>
+    issueOffer(s, {
+      reference: "OT-DEMO-1042",
+      role: "Duplicate",
+      ctc: 1200000,
+      fixed: 1000000,
+      variable: 200000,
+    }),
+  );
+  // Request new org and approve via reviewer
+  const newOrg = requestOrg(
+    s,
+    "Beacon Tech",
+    "beacontech.example",
+    "Corporate domain DNS TXT record and incorporation proof.",
+  );
+  assert.equal(newOrg.approved, false);
+  s.role = "reviewer";
+  reviewOrg(
+    s,
+    newOrg.id,
+    true,
+    "Verified domain TXT record and corporate filing.",
+  );
+  s.role = "issuer";
+  const issued = issueOffer(s, {
+    issuerId: newOrg.id,
+    reference: "OT-BEACON-2099",
+    role: "Backend Engineer",
+    ctc: 1500000,
+    fixed: 1300000,
+    variable: 200000,
+  });
+  assert.equal(issued.reference, "OT-BEACON-2099");
+  s.role = "candidate";
+  const sub = upload(s, ORIGINAL_HASH, "issuer-original.pdf", "OT-BEACON-2099");
+  assert.equal(sub.verification, "Verified");
+  // Cannot grant consent for unverified OT-DEMO-1042 using OT-BEACON-2099 receipt
+  s.role = "recruiter";
+  requestAccess(s, s.requestCode);
+  s.role = "candidate";
+  assert.throws(() => grant(s, "recruiter", ["ctc"], 60, s.offer.id));
+  const g = grant(s, "recruiter", ["ctc"], 60, issued.id);
+  s.role = "recruiter";
+  assert.deepEqual(disclosure(s, issued.id), {
+    status: "Consent active",
+    ctc: { amount: 1500000, currency: "INR", period: "year" },
+  });
+  assert.ok(g.id);
+});
+
+test("verification status remains independent of Declined/Withdrawn lifecycle", () => {
+  const s = ready();
+  lifecycle(s, "Declined");
+  const declinedView = view(s) as {
+    offer: { verification: string; lifecycle: string };
+  };
+  assert.equal(declinedView.offer.lifecycle, "Declined");
+  assert.equal(declinedView.offer.verification, "Verified");
+
+  const s2 = ready();
+  s2.role = "issuer";
+  lifecycle(s2, "Withdrawn");
+  const withdrawnView = view(s2) as {
+    offer: { verification: string; lifecycle: string };
+  };
+  assert.equal(withdrawnView.offer.lifecycle, "Withdrawn");
+  assert.equal(withdrawnView.offer.verification, "Verified");
+});
+
+test("recruiter and company fraud decisions enforce restrictions and support appeals", () => {
+  const s = ready();
+  // Candidate reports recruiter using interaction evidence (no PDF id)
+  const recCase = report(
+    s,
+    null,
+    "Recruiter demanded an advance deposit via unofficial email.",
+    "recruiter",
+    "recruiter",
+  );
+  s.role = "reviewer";
+  decide(
+    s,
+    recCase.id,
+    "Confirmed",
+    "Verified misleading advance-fee communication.",
+  );
+  s.role = "recruiter";
+  assert.throws(() => requestAccess(s, s.requestCode));
+  assert.throws(() => disclosure(s));
+  assert.equal((view(s) as { restricted: boolean }).restricted, true);
+  appeal(
+    s,
+    recCase.id,
+    "Account was compromised; 2FA reset and confirmed by admin.",
+  );
+  s.role = "reviewer";
+  decide(
+    s,
+    recCase.id,
+    "Overturned",
+    "Verified account recovery and lifted restriction.",
+  );
+  s.role = "recruiter";
+  assert.equal((view(s) as { restricted: boolean }).restricted, false);
+  requestAccess(s, s.requestCode);
+
+  // Recruiter cannot access candidate document IDs when reporting, but can report company via interaction evidence
+  assert.throws(() =>
+    report(
+      s,
+      s.submissions[0].id,
+      "Trying to reference private submission.",
+      "company",
+      "neem",
+    ),
+  );
+  const compCase = report(
+    s,
+    null,
+    "Company issued contradictory compensation band in written terms.",
+    "company",
+    "neem",
+  );
+  s.role = "reviewer";
+  decide(
+    s,
+    compCase.id,
+    "Confirmed",
+    "Confirmed contradictory written terms on audit.",
+  );
+  s.role = "issuer";
+  assert.equal((view(s) as { restricted: boolean }).restricted, true);
+  assert.throws(() =>
+    issueOffer(s, {
+      reference: "OT-BLOCKED-1",
+      role: "Blocked",
+      ctc: 1000000,
+      fixed: 800000,
+      variable: 200000,
+    }),
+  );
+  appeal(
+    s,
+    compCase.id,
+    "Corrected clerical template and updated signed records.",
+  );
+  s.role = "reviewer";
+  decide(
+    s,
+    compCase.id,
+    "Overturned",
+    "Updated template verified; lifting company restriction.",
+  );
+  s.role = "issuer";
+  assert.equal((view(s) as { restricted: boolean }).restricted, false);
+});
+
+test("transparency dashboard, notifications, and ambiguous mixed-period evidence rejection", () => {
+  const s = ready();
+  const candView = view(s) as {
+    analytics?: unknown[];
+    comparison?: { deltaFromMedian: number | null }[];
+    unreadNotifications?: number;
+  };
+  assert.equal(candView.analytics?.length, 1);
+  assert.equal(candView.comparison?.length, 1);
+  assert.equal(candView.comparison?.[0].deltaFromMedian, 0);
+  assert.ok((candView.unreadNotifications || 0) >= 1);
+  markNotificationsRead(s);
+  assert.equal(
+    (view(s) as { unreadNotifications?: number }).unreadNotifications,
+    0,
+  );
+
+  s.role = "reviewer";
+  const revView = view(s) as { analytics?: unknown[] };
+  assert.equal(revView.analytics?.length, 1);
+
+  const mixedText =
+    "All amounts in INR.\nAnnual fixed pay INR 1,200,000\nMonthly stipend INR 50,000\nTotal cost to company (CTC) INR 1,800,000";
+  assert.throws(() =>
+    validateEvidence(
+      {
+        ctc: {
+          amount: 1800000,
+          currency: "INR",
+          period: "year",
+          quote: "Total cost to company (CTC) INR 1,800,000",
+        },
+        fixed: { amount: null, currency: null, period: null, quote: null },
+        variable: { amount: null, currency: null, period: null, quote: null },
+      },
+      mixedText,
+    ),
+  );
 });
