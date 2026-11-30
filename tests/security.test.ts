@@ -13,6 +13,7 @@ import {
   lifecycle,
   view,
   issueOffer,
+  offerLetterDigest,
   requestOrg,
   reviewOrg,
   reviewSubmission,
@@ -136,7 +137,13 @@ test("security: consent grants are bound to one offer id", () => {
     variable: 100000,
   });
   s.role = "candidate";
-  upload(s, ORIGINAL_HASH, "issuer-original.pdf", "OT-BOUND-1");
+  // Verify against the offer's own letter digest, not the fixture hash.
+  upload(
+    s,
+    offerLetterDigest(issued, "Neem Labs"),
+    "issuer-original.pdf",
+    "OT-BOUND-1",
+  );
   s.role = "recruiter";
   requestAccess(s, s.requestCode);
   s.role = "candidate";

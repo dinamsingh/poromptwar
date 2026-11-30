@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { signOfferRecord } from "../crypto";
 import { requirePermission } from "../auth/permissions";
 import type { ForensicSummary } from "../forensics";
 import {
   Denied,
-  ORIGINAL_HASH,
   allOffers,
   current,
   findOfferById,
@@ -21,6 +20,53 @@ import type {
   Submission,
   Verification,
 } from "../types";
+
+export type OfferLetterFields = Pick<
+  IssuedOffer,
+  | "reference"
+  | "candidateId"
+  | "issuerId"
+  | "role"
+  | "ctc"
+  | "fixed"
+  | "variable"
+  | "validUntil"
+>;
+
+/**
+ * Canonical text of the offer letter an issued record binds to. Built only
+ * from the offer's own fields, so any holder of the record can re-derive
+ * the exact letter — and its digest — without extra storage.
+ */
+export function offerLetterText(
+  offer: OfferLetterFields,
+  orgName: string,
+): string {
+  const validDate = new Date(offer.validUntil).toISOString().slice(0, 10);
+  return [
+    `Offer letter — ${orgName}`,
+    `Reference: ${offer.reference}`,
+    `Candidate: ${offer.candidateId}`,
+    `Role: ${offer.role}`,
+    `CTC: INR ${offer.ctc} per year (fixed INR ${offer.fixed}, variable INR ${offer.variable})`,
+    `Valid until: ${validDate}`,
+  ].join("\n");
+}
+
+/**
+ * SHA-256 of the canonical offer-letter text. Every newly issued offer is
+ * bound to its own letter digest; the bundled fixture hash is never reused
+ * for a new offer. When the issuer already has the real letter PDF, pass
+ * that file's SHA-256 as `digest` instead.
+ */
+export function offerLetterDigest(
+  offer: OfferLetterFields,
+  orgName: string,
+): string {
+  return createHash("sha256")
+    .update(offerLetterText(offer, orgName), "utf8")
+    .digest("hex");
+}
 
 export function issueOffer(
   s: State,
@@ -77,6 +123,24 @@ export function issueOffer(
   if (!Number.isInteger(validDays) || validDays < 1 || validDays > 365) {
     throw new Error("Offer validity must be between 1 and 365 days.");
   }
+  if (input.digest && !/^[a-f0-9]{64}$/i.test(input.digest)) {
+    throw new Error(
+      "A supplied letter digest must be a 64-character SHA-256 hex string.",
+    );
+  }
+  const validUntil = new Date(Date.now() + validDays * 86400000).toISOString();
+  const orgName =
+    s.organizations.find((o) => o.id === issuerId)?.name || issuerId;
+  const letterFields = {
+    reference,
+    candidateId: input.candidateId || "asha",
+    issuerId,
+    role: roleTitle,
+    ctc: input.ctc,
+    fixed: input.fixed,
+    variable: input.variable,
+    validUntil,
+  };
   const created: IssuedOffer = {
     id: randomUUID(),
     reference,
@@ -86,15 +150,16 @@ export function issueOffer(
     ctc: input.ctc,
     fixed: input.fixed,
     variable: input.variable,
-    digest: input.digest || ORIGINAL_HASH,
-    validUntil: new Date(Date.now() + validDays * 86400000).toISOString(),
+    // Never the fixture hash: a new offer binds to its own letter digest
+    // (or to the real letter PDF's SHA-256 when the issuer supplies it).
+    digest:
+      input.digest?.toLowerCase() ?? offerLetterDigest(letterFields, orgName),
+    validUntil,
     lifecycle: "Offered",
   };
   created.signature = signOfferRecord(created).signature;
   created.signedAt = new Date().toISOString();
   s.offers!.push(created);
-  const orgName =
-    s.organizations.find((o) => o.id === issuerId)?.name || issuerId;
   audit(s, "Offer issued", `${reference} (${orgName})`);
   notify(
     s,

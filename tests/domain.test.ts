@@ -18,6 +18,7 @@ import {
   analytics,
   computeMedian,
   issueOffer,
+  offerLetterDigest,
   requestOrg,
   reviewOrg,
   markNotificationsRead,
@@ -335,8 +336,24 @@ test("HR issues new offer, org verification gates issuance, and candidate verifi
   });
   assert.equal(issued.reference, "OT-BEACON-2099");
   s.role = "candidate";
-  const sub = upload(s, ORIGINAL_HASH, "issuer-original.pdf", "OT-BEACON-2099");
+  // The new offer binds to its own letter digest, not the fixture hash:
+  // uploading a document whose digest is the letter digest verifies.
+  const sub = upload(
+    s,
+    offerLetterDigest(issued, "Beacon Tech"),
+    "issuer-original.pdf",
+    "OT-BEACON-2099",
+  );
   assert.equal(sub.verification, "Verified");
+  // The bundled fixture PDF is NOT this offer's letter, so it cannot
+  // verify the new offer: it goes to human review instead.
+  const fixtureSub = upload(
+    s,
+    ORIGINAL_HASH,
+    "issuer-original.pdf",
+    "OT-BEACON-2099",
+  );
+  assert.equal(fixtureSub.verification, "Pending Verification");
   // Cannot grant consent for unverified OT-DEMO-1042 using OT-BEACON-2099 receipt
   s.role = "recruiter";
   requestAccess(s, s.requestCode);
@@ -349,6 +366,52 @@ test("HR issues new offer, org verification gates issuance, and candidate verifi
     ctc: { amount: 1500000, currency: "INR", period: "year" },
   });
   assert.ok(g.id);
+});
+
+test("newly issued offers bind to their own letter digest, never the fixture hash", () => {
+  const s = seed();
+  s.role = "issuer";
+  const first = issueOffer(s, {
+    reference: "OT-NEW-1",
+    role: "Backend Engineer",
+    ctc: 1500000,
+    fixed: 1300000,
+    variable: 200000,
+  });
+  const second = issueOffer(s, {
+    reference: "OT-NEW-2",
+    role: "Backend Engineer",
+    ctc: 1600000,
+    fixed: 1400000,
+    variable: 200000,
+  });
+  assert.notEqual(first.digest, ORIGINAL_HASH);
+  assert.notEqual(second.digest, ORIGINAL_HASH);
+  assert.notEqual(first.digest, second.digest);
+  // The digest re-derives from the stored record alone.
+  assert.equal(first.digest, offerLetterDigest(first, "Neem Labs"));
+  assert.equal(second.digest, offerLetterDigest(second, "Neem Labs"));
+  // A supplied digest must be a real SHA-256; an issuer who already has
+  // the letter PDF supplies that file's hash instead.
+  assert.throws(() =>
+    issueOffer(s, {
+      reference: "OT-NEW-3",
+      role: "Analyst",
+      ctc: 1000000,
+      fixed: 900000,
+      variable: 100000,
+      digest: "not-a-sha256",
+    }),
+  );
+  const withPdf = issueOffer(s, {
+    reference: "OT-NEW-4",
+    role: "Analyst",
+    ctc: 1000000,
+    fixed: 900000,
+    variable: 100000,
+    digest: "f".repeat(64),
+  });
+  assert.equal(withPdf.digest, "f".repeat(64));
 });
 
 test("verification status remains independent of Declined/Withdrawn lifecycle", () => {

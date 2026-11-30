@@ -40,6 +40,8 @@ export type PublicVerifyResult = {
 /**
  * Zero-PII public lookup by offer reference or SHA-256 document digest.
  * Never returns candidate identity, email, compensation, or PDF bytes.
+ * When both a reference and a digest are supplied they must match the SAME
+ * offer: a valid reference plus a wrong digest is Not Found, never Verified.
  */
 export function publicVerifyOffer(
   s: State,
@@ -51,10 +53,19 @@ export function publicVerifyOffer(
   const ref = query.reference?.trim().toUpperCase();
   const dig = query.digest?.trim().toLowerCase();
 
-  const offer = allOffers(s).find(
-    (o) =>
-      (ref && o.reference.toUpperCase() === ref) || (dig && o.digest === dig),
-  );
+  const byRef = ref
+    ? allOffers(s).find((o) => o.reference.toUpperCase() === ref)
+    : undefined;
+  const byDig = dig ? allOffers(s).find((o) => o.digest === dig) : undefined;
+  // Both identifiers given: they must agree on one offer. Either alone is
+  // enough to look the offer up; a disagreement proves the digest does not
+  // belong to the referenced offer.
+  const offer =
+    ref && dig
+      ? byRef && byRef.digest === dig
+        ? byRef
+        : undefined
+      : (byRef ?? byDig);
   if (!offer) {
     return {
       found: false,

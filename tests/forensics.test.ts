@@ -35,6 +35,8 @@ import {
   decide,
   grant,
   holdingStatus,
+  issueOffer,
+  offerLetterDigest,
   publicVerifyOffer,
   report,
   requestAccess,
@@ -328,6 +330,41 @@ test("configured OFFER_SIGNING_SECRET and scenarioAnalytics suppress small dynam
     if (saved !== undefined) process.env.OFFER_SIGNING_SECRET = saved;
     else delete process.env.OFFER_SIGNING_SECRET;
   }
+});
+
+test("scenarioAnalytics: one candidate's five offers count as one contributor, never five", () => {
+  const s = seed();
+  s.role = "issuer";
+  for (let i = 1; i <= 5; i++) {
+    const issued = issueOffer(s, {
+      issuerId: "neem",
+      reference: `OT-NEEM-D${i}`,
+      role: "Designer",
+      ctc: 900000 + i * 10000,
+      fixed: 800000 + i * 10000,
+      variable: 100000,
+    });
+    s.role = "candidate";
+    upload(
+      s,
+      offerLetterDigest(issued, "Neem Labs"),
+      "issuer-original.pdf",
+      issued.reference,
+      "asha",
+    );
+    s.role = "issuer";
+  }
+  const groups = scenarioAnalytics(s.offers!, s.submissions, s.organizations);
+  // Five verified offers from the same person must not publish a
+  // "Neem Labs · Designer" aggregate; the baseline group (5 distinct
+  // synthetic candidates) is unaffected.
+  assert.equal(
+    groups.some((g) => g.company === "Neem Labs" && g.role === "Designer"),
+    false,
+  );
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].role, "Software Engineer");
+  assert.equal(groups[0].sampleSize, 5);
 });
 
 function buildMinimalPdf(opts: {

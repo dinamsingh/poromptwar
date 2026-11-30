@@ -14,7 +14,7 @@ function groundTruth(
     digestMatch: true,
     roleMatch: true,
     ctcMatch: true,
-    ctcBaseline: { min: 1100000, max: 1300000, count: 2 },
+    ctcBaseline: { count: 2 },
     signals: [],
     verdict: "match",
     ...overrides,

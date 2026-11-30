@@ -1,12 +1,17 @@
 import { NextRequest } from "next/server";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { liveAuthConfigured, allowedMutationOrigin } from "@/lib/live-config";
 import { privateJson, readBoundedBody } from "@/lib/http";
-import { sessionClient } from "@/lib/supabase/server";
+import { sessionClient, serviceClient } from "@/lib/supabase/server";
 import { analyzePdfDocument } from "@/lib/forensics";
 import { compensationText, extractEvidenceCached } from "@/lib/evidence";
 import { extractDocumentText } from "@/lib/ocr";
+import {
+  reviewPrivateSubmission,
+  savePrivateSubmission,
+} from "@/lib/private-submission";
+import { Denied } from "@/lib/domain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +29,12 @@ const rpcAction = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("revokeAccess"), grantId: z.string().uuid() }),
   z.object({ action: z.literal("readShared"), code: z.string().uuid() }),
+  z.object({
+    action: z.literal("reviewSubmission"),
+    submissionId: z.string().uuid(),
+    status: z.enum(["Verified", "Rejected"]),
+    reason: z.string().min(12).max(500),
+  }),
 ]);
 
 async function authenticatedSession() {
@@ -145,11 +156,33 @@ export async function POST(req: NextRequest) {
         analyzePdfDocument(bytes),
         extractEvidenceCached(text, digest),
       ]);
-      const storagePath = `private/${auth.user.id}/${randomUUID()}.pdf`;
+      // Persist the document and create the submission (review queue).
+      // A successful analysis that is not saved would silently drop the
+      // upload, so a storage failure is a 503, not a partial success.
+      let receipt;
+      try {
+        receipt = await savePrivateSubmission(auth.db, serviceClient(), {
+          userId: auth.user.id,
+          reference,
+          digest,
+          bytes,
+          evidence,
+        });
+      } catch (e) {
+        return privateJson(
+          {
+            error:
+              e instanceof Error ? e.message : "Document could not be saved.",
+          },
+          503,
+        );
+      }
       return privateJson({
         reference,
         digest,
-        storagePath,
+        storagePath: receipt.storagePath,
+        submissionId: receipt.submissionId,
+        verification: receipt.verification,
         forensics: {
           pageCount: forensics.pageCount,
           signals: forensics.signals,
@@ -184,12 +217,22 @@ export async function POST(req: NextRequest) {
       if (error) return privateJson({ error: "Revocation denied." }, 403);
       return privateJson({ status: "Revoked" });
     }
+    if (body.action === "reviewSubmission") {
+      const result = await reviewPrivateSubmission(auth.db, serviceClient(), {
+        userId: auth.user.id,
+        submissionId: body.submissionId,
+        status: body.status,
+        reason: body.reason,
+      });
+      return privateJson(result);
+    }
     const { data, error } = await auth.db.rpc("read_shared_offer", {
       candidate_code: body.code,
     });
     if (error) return privateJson({ error: "Read denied." }, 403);
     return privateJson(data);
   } catch (e) {
+    if (e instanceof Denied) return privateJson({ error: e.message }, 403);
     if (e instanceof z.ZodError || e instanceof SyntaxError) {
       return privateJson({ error: "Invalid private request payload." }, 400);
     }

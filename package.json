@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test tests/*.test.ts",
-    "test:coverage": "tsx --test --experimental-test-coverage tests/domain.test.ts tests/live-config.test.ts tests/onboarding.test.ts tests/rls.test.ts tests/shared-store.test.ts tests/security.test.ts tests/evidence.test.ts tests/forensics.test.ts tests/dns.test.ts tests/crypto.test.ts tests/ground-truth.test.ts tests/ocr.test.ts tests/permissions.test.ts tests/verdict.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage tests/domain.test.ts tests/live-config.test.ts tests/onboarding.test.ts tests/rls.test.ts tests/shared-store.test.ts tests/security.test.ts tests/evidence.test.ts tests/forensics.test.ts tests/dns.test.ts tests/crypto.test.ts tests/ground-truth.test.ts tests/ocr.test.ts tests/permissions.test.ts tests/verdict.test.ts tests/verify-digest.test.ts tests/private-submission.test.ts",
     "coverage:check": "node scripts/check-coverage.mjs",
     "test:e2e": "playwright test",
     "format": "prettier --write .",

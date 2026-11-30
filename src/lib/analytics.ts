@@ -99,23 +99,35 @@ export function scenarioAnalytics(
   submissions: Submission[],
   organizations: Organization[],
 ): CohortMetric[] {
-  const dynamicRows: CohortRow[] = offers
-    .filter((o) =>
-      submissions.some(
+  // One row per DISTINCT candidate per company/role. Keying by reference
+  // would let a single candidate's five offers count as five contributors
+  // and publish an aggregate built from one person; the row is therefore
+  // keyed by candidate only and de-duplicated before aggregation.
+  const seen = new Set<string>();
+  const dynamicRows: CohortRow[] = [];
+  for (const o of offers) {
+    if (
+      !submissions.some(
         (sub) =>
           sub.reference === o.reference &&
           sub.candidateId === o.candidateId &&
           sub.verification === "Verified",
-      ),
+      )
     )
-    .map((o) => ({
-      candidate: `scenario:${o.candidateId}:${o.reference}`,
-      company:
-        organizations.find((org) => org.id === o.issuerId)?.name || o.issuerId,
+      continue;
+    const company =
+      organizations.find((org) => org.id === o.issuerId)?.name || o.issuerId;
+    const key = `${o.candidateId}\u0000${company}\u0000${o.role}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    dynamicRows.push({
+      candidate: `scenario:${o.candidateId}`,
+      company,
       role: o.role,
       ctc: o.ctc,
       verified: true,
-    }));
+    });
+  }
   // Keep single-candidate demo cohort baseline accurate unless a separate company/role reaches >= 5 distinct contributors.
   const rows = [...DEFAULT_COHORT];
   for (const row of dynamicRows) {

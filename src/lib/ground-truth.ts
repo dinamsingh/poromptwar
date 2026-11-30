@@ -10,12 +10,12 @@ export type GroundTruthResult = {
   digestMatch: boolean | null;
   roleMatch: boolean | null;
   ctcMatch: boolean | null;
-  ctcBaseline: { min: number; max: number; count: number } | null;
+  // Count only: a public ground-truth result must never expose the exact
+  // compensation of any stored offer (no min/max, no figures in signals).
+  ctcBaseline: { count: number } | null;
   signals: string[];
   verdict: GroundTruthVerdict;
 };
-
-const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 function emptyResult(): GroundTruthResult {
   return {
@@ -59,18 +59,16 @@ export function compareOfferToGroundTruth(
     result.signals.push(
       `Role "${offer.role}" matches ${sameRole.length} earlier offer${sameRole.length > 1 ? "s" : ""} from ${companyName}.`,
     );
-    result.ctcBaseline = {
-      min: Math.min(...sameRole.map((o) => o.ctc)),
-      max: Math.max(...sameRole.map((o) => o.ctc)),
-      count: sameRole.length,
-    };
-    result.ctcMatch =
-      offer.ctc >= result.ctcBaseline.min &&
-      offer.ctc <= result.ctcBaseline.max;
+    // The range is computed here for the match verdict only; the exact
+    // baseline figures are never returned in the public result.
+    const baselineMin = Math.min(...sameRole.map((o) => o.ctc));
+    const baselineMax = Math.max(...sameRole.map((o) => o.ctc));
+    result.ctcBaseline = { count: sameRole.length };
+    result.ctcMatch = offer.ctc >= baselineMin && offer.ctc <= baselineMax;
     result.signals.push(
       result.ctcMatch
-        ? `CTC ${inr(offer.ctc)} is within the company's ${offer.role} range (${inr(result.ctcBaseline.min)}–${inr(result.ctcBaseline.max)}).`
-        : `CTC ${inr(offer.ctc)} is outside the company's ${offer.role} range (${inr(result.ctcBaseline.min)}–${inr(result.ctcBaseline.max)}).`,
+        ? `CTC is within the company's ${offer.role} range.`
+        : `CTC is outside the company's ${offer.role} range.`,
     );
   } else {
     result.signals.push(
@@ -143,10 +141,11 @@ export function compareSubmissionToGroundTruth(
   }
   if (submitted.ctc !== undefined && submitted.ctc !== null) {
     result.ctcMatch = submitted.ctc === issued.ctc;
+    // Never echo either figure: a wrong guess must not reveal the issued CTC.
     result.signals.push(
       result.ctcMatch
-        ? `CTC ${inr(submitted.ctc)} matches the issued record.`
-        : `CTC ${inr(submitted.ctc)} differs from the issued ${inr(issued.ctc)}.`,
+        ? "CTC matches the issued record."
+        : "CTC differs from the issued record.",
     );
   }
   const compared = [

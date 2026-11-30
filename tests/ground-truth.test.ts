@@ -56,13 +56,14 @@ test("Ground truth: offer inside the company's role range matches", () => {
   ];
   const result = compareOfferToGroundTruth(offer(), neem, siblings);
   assert.equal(result.roleMatch, true);
-  assert.deepEqual(result.ctcBaseline, {
-    min: 1100000,
-    max: 1300000,
-    count: 2,
-  });
+  // The baseline exposes a count only — never the exact salaries of the
+  // stored sibling offers.
+  assert.deepEqual(result.ctcBaseline, { count: 2 });
   assert.equal(result.ctcMatch, true);
   assert.equal(result.verdict, "match");
+  assert.ok(!JSON.stringify(result).includes("1100000"));
+  assert.ok(!JSON.stringify(result).includes("1300000"));
+  assert.ok(!result.signals.some((s) => s.includes("₹")));
 });
 
 test("Ground truth: offer outside the company's role range mismatches", () => {
@@ -143,4 +144,31 @@ test("Ground truth: submission reference not in company records mismatches", () 
   assert.equal(result.referenceMatch, false);
   assert.equal(result.verdict, "mismatch");
   assert.ok(result.signals.some((s) => s.includes("was not found")));
+});
+
+test("Ground truth: a wrong CTC guess must not reveal the issued CTC", () => {
+  const issued = offer();
+  const result = compareSubmissionToGroundTruth(
+    {
+      reference: "OT-DEMO-1042",
+      digest: "a".repeat(64),
+      ctc: 900000,
+      role: "Software Engineer",
+    },
+    issued,
+    neem,
+  );
+  assert.equal(result.ctcMatch, false);
+  assert.equal(result.verdict, "mismatch");
+  // The mismatch signal must not carry either figure: the response is a
+  // public oracle otherwise (guess until the signal confirms the amount).
+  const rendered = JSON.stringify(result);
+  assert.ok(!rendered.includes("900000"));
+  assert.ok(!rendered.includes("1200000"));
+  assert.ok(!result.signals.some((s) => s.includes("₹")));
+  assert.ok(
+    result.signals.some((s) =>
+      s.includes("CTC differs from the issued record"),
+    ),
+  );
 });

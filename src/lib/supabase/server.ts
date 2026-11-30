@@ -26,15 +26,28 @@ export async function sessionClient() {
   });
 }
 
+/**
+ * Server-only client that bypasses RLS. Only ever called from server code
+ * that has already authenticated the user and enforces ownership itself
+ * (candidate_id = the signed-in user). Required because the
+ * `offer-documents` bucket and the write paths are server-only by policy:
+ * no INSERT policy exists for authenticated users, so a session client
+ * cannot save a document or a submission row at all.
+ */
+export function serviceClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!liveAuthConfigured() || !key)
+    throw new Error("Private submission storage is not configured.");
+  return createClient(supabaseUrl()!, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 /** This service credential is used only for the server-only rate-limit RPC. */
 export async function authRateLimit(email: string) {
   if (!liveAuthConfigured())
     throw new Error("Private authentication is not configured.");
-  const db = createClient(
-    supabaseUrl()!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const db = serviceClient();
   const key = createHash("sha256")
     .update(email.trim().toLowerCase())
     .digest("hex");

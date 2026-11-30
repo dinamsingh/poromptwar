@@ -307,7 +307,13 @@ test("real HTTP supports HR offer issuance, org approval, multi-subject appeals 
     body: form,
   });
   assert.equal(verifyNew.status, 200);
-  assert.equal((await verifyNew.json()).receipt.verification, "Verified");
+  // The bundled fixture PDF is not OT-NOVA-3001's letter (a new offer
+  // binds to its own letter digest), so it cannot auto-verify: it goes to
+  // human review instead of wrongly inheriting the fixture's match.
+  assert.equal(
+    (await verifyNew.json()).receipt.verification,
+    "Pending Verification",
+  );
 
   // Recruiter fraud report -> confirmed -> restricted -> recruiter appeals -> overturned
   const recReport = await c.action({
@@ -376,7 +382,9 @@ test("real HTTP supports HR offer issuance, org approval, multi-subject appeals 
   assert.equal(pubVerify.status, 200);
   const pubBody = await pubVerify.json();
   assert.equal(pubBody.found, true);
-  assert.equal(pubBody.verified, true);
+  // The fixture upload did not verify OT-NOVA-3001 (it is not that
+  // offer's letter), so the offer is Pending Verification until reviewed.
+  assert.equal(pubBody.verified, false);
   assert.equal(pubBody.signatureValid, true);
   assert.equal(pubBody.auditChainValid, true);
   assert.equal("ctc" in pubBody, false);

@@ -1,8 +1,8 @@
 # OfferTrust
 
 [![CI](https://github.com/dinamsingh/poromptwar/actions/workflows/ci.yml/badge.svg)](https://github.com/dinamsingh/poromptwar/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-121%20passing-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-121-total-all-passing-run-1-dec-2026)
-[![Coverage](https://img.shields.io/badge/coverage-97%25%2B%20lines-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-121-total-all-passing-run-1-dec-2026)
+[![Tests](https://img.shields.io/badge/tests-132%20passing-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-132-total-all-passing-run-1-dec-2026)
+[![Coverage](https://img.shields.io/badge/coverage-93%25%2B%20lines-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-132-total-all-passing-run-1-dec-2026)
 [![Live demo](https://img.shields.io/badge/live%20demo-online-blue)](https://offertrust.singhdindayal394.workers.dev)
 [![WCAG 2.1 AA](https://img.shields.io/badge/WCAG%202.1%20AA-zero%20violations-brightgreen)](docs/ACCESSIBILITY.md)
 
@@ -15,13 +15,13 @@ who sees their pay.
 
 **Live demo:** https://offertrust.singhdindayal394.workers.dev
 
-| Field            | Detail                                                                                                                                                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live URL         | https://offertrust.singhdindayal394.workers.dev                                                                                                                                                                   |
-| Worker           | `371f1c9c-800a-4716-80e9-90913d299f72` (RBAC permission matrix + deterministic verdict engine, deployed 1 Dec 2026)                                                                                               |
-| Demo reference   | `OT-DEMO-1042` — Asha / Neem Labs / Kite Works, ₹12,00,000                                                                                                                                                        |
-| Verify, zero PII | [Check any offer](https://offertrust.singhdindayal394.workers.dev/verify) by reference or SHA-256 digest, with no personal data returned                                                                          |
-| 90-second flow   | [Full judge script](docs/SUBMISSION.md): Try demo → Verify original ₹12,00,000 → CTC-only consent grant and read → revoke → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation, appeal and dismiss |
+| Field            | Detail                                                                                                                                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live URL         | https://offertrust.singhdindayal394.workers.dev                                                                                                                                                                                        |
+| Worker           | `263e4618-ba05-4613-9551-c1256cbabead` (verify/privacy fixes: wrong-digest check, distinct-candidate cohort counting, per-offer letter digest, no exact salary in public ground truth, persisted private uploads, deployed 1 Dec 2026) |
+| Demo reference   | `OT-DEMO-1042` — Asha / Neem Labs / Kite Works, ₹12,00,000                                                                                                                                                                             |
+| Verify, zero PII | [Check any offer](https://offertrust.singhdindayal394.workers.dev/verify) by reference or SHA-256 digest, with no personal data returned                                                                                               |
+| 90-second flow   | [Full judge script](docs/SUBMISSION.md): Try demo → Verify original ₹12,00,000 → CTC-only consent grant and read → revoke → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation, appeal and dismiss                      |
 
 Verified live after deploy: health `{ok, synthetic-only, aiConfigured:true, signingConfigured:true, authConfigured:true}`; `GET /api/verify?reference=OT-DEMO-1042` returns 200 with `signatureValid:true, auditChainValid:true` and a `groundTruth` field (verdict `no-baseline`); POST `/api/verify` returns 200 with `referenceMatch:true, roleMatch:true`, verdict `partial`, `advisoryOnly:true`; `/verify` and `/account` return 200; demo start returns 200 with `auditIntegrity.valid:true`.
 
@@ -39,7 +39,7 @@ The Reviewer extraction runs on **Live AI (Groq)** with exact quotes validated a
 - [Rank-1 parity — OfferTrust vs Jay Shree (96.69)](#rank-1-parity--offertrust-vs-jay-shree-9669)
 - [Problem-statement coverage](#problem-statement-coverage)
 - [What changed after attempt 2](#what-changed-after-attempt-2)
-- [Test inventory (121 total, all passing, run 1 Dec 2026)](#test-inventory-121-total-all-passing-run-1-dec-2026)
+- [Test inventory (132 total, all passing, run 1 Dec 2026)](#test-inventory-132-total-all-passing-run-1-dec-2026)
 - [Live verification status (checked 1 Dec 2026)](#live-verification-status-checked-1-dec-2026)
 - [Run and verify](#run-and-verify)
 - [Configure real generative extraction](#configure-real-generative-extraction)
@@ -50,9 +50,9 @@ The Reviewer extraction runs on **Live AI (Groq)** with exact quotes validated a
 - [Development](#development)
 - [Honest limitations](#honest-limitations)
 
-**[Public repository](https://github.com/dinamsingh/poromptwar)** — 130 files tracked (`src/` is 65 TypeScript files, 8,059 lines, max 288 lines/file). The rank-1 gap-fill split the domain modules, added the security/evidence/forensics suites, the coverage gate, migration 0005 and four criterion docs; commit `a26d24a` added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. The merge of `754dd2b` added migration 0006 (RLS hardening: `anon` execute revoked on `set_profile_role`, `(select auth.uid())` policies) and a docs sync. The 1 Dec 2026 update adds a formal RBAC permission matrix (20 permissions × 5 roles) and a deterministic 4-verdict engine (`VERIFIED` / `MISMATCH` / `SUSPICIOUS` / `UNVERIFIABLE`, advisory only) wired into `POST /api/verify` and the `/verify` page.
+**[Public repository](https://github.com/dinamsingh/poromptwar)** — 133 files tracked (`src/` is 66 TypeScript files, 8,451 lines, max 288 lines/file). The rank-1 gap-fill split the domain modules, added the security/evidence/forensics suites, the coverage gate, migration 0005 and four criterion docs; commit `a26d24a` added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. The merge of `754dd2b` added migration 0006 (RLS hardening: `anon` execute revoked on `set_profile_role`, `(select auth.uid())` policies) and a docs sync. The 1 Dec 2026 update adds a formal RBAC permission matrix (20 permissions × 5 roles) and a deterministic 4-verdict engine (`VERIFIED` / `MISMATCH` / `SUSPICIOUS` / `UNVERIFIABLE`, advisory only) wired into `POST /api/verify` and the `/verify` page. A second 1 Dec 2026 update fixes five verification/privacy findings (wrong-digest verification, one-candidate cohort counting, fixture-digest reuse on issuance, exact salary figures in public ground truth, unpersisted private uploads) — see [docs/SECURITY.md](docs/SECURITY.md).
 
-**Tests:** 117 Node tests + 4 Playwright E2E/axe suites = 121 total, all passing (run 1 Dec 2026). Unit coverage (16 unit suites): lines `97.79%`, branches `88.34%`, functions `87.38%`, enforced by a 90/85 gate in CI (`npm run coverage:check`).
+**Tests:** 128 Node tests + 4 Playwright E2E/axe suites = 132 total, all passing (run 1 Dec 2026). Unit coverage (18 unit suites): lines `93.19%`, branches `88.66%`, functions `85.26%`, enforced by a 90/85 gate in CI (`npm run coverage:check`). Coverage lines fell from 97.79% because the new private-upload persistence code (`src/lib/private-submission.ts`) only runs against live Supabase and is not covered by unit tests; the gate still passes.
 
 ## Architecture
 
@@ -130,7 +130,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     Push["Push / PR to main"]
-    Unit["Unit job\n(format, lint, typecheck,\ncoverage gate 90/85,\nnpm audit, 117 Node tests)"]
+    Unit["Unit job\n(format, lint, typecheck,\ncoverage gate 90/85,\nnpm audit, 128 Node tests)"]
     Release["Release job\n(Postgres 17 service,\nmigrate, build, 4 Playwright\nE2E/axe suites, cf:build)"]
     Deploy["Deploy Worker\n(opennextjs-cloudflare)"]
     Push --> Unit --> Release --> Deploy
@@ -150,7 +150,7 @@ evaluation. No new scores are claimed here — only verifiable facts from reposi
 | Evidence                                                                                                                                                                                                                           | Status                                                                          |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `src/lib/domain.ts` split into 9 focused domain modules + barrel; `CandidatePortal` (564L → 169L), `ReviewerPortal`, `IssuerPortal`, `OfferWorkspace` split into single-purpose components (`<= 300L`, max file 288L)              | ✅ Done                                                                         |
-| All 65 `src/**/*.ts(x)` files `<= 300` lines, 8,059 lines total (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md)                                      |
+| All 66 `src/**/*.ts(x)` files `<= 300` lines, 8,451 lines total (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md)                                      |
 | Format, lint, typecheck, coverage gate (90/85), unit + HTTP + security + forensics + RLS + e2e + Workers build in CI                                                                                                               | ✅ `.github/workflows/ci.yml`                                                   |
 | CI runs unit + release jobs (release: real Postgres 17 service, migrate, build, E2E, Workers build)                                                                                                                                | ✅ Implemented — both jobs passed on `a1d4f26` (verified 1 Dec 2026, 02:55 IST) |
 
@@ -171,21 +171,21 @@ evaluation. No new scores are claimed here — only verifiable facts from reposi
 
 ### Efficiency (was 100)
 
-| Evidence                                                                                                                                                     | Status                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| One Workers app (`npm run cf:build` builds `.open-next/worker.js`); Worker `371f1c9c` live (RBAC matrix + deterministic verdict engine, deployed 1 Dec 2026) | ✅ [EFFICIENCY.md](docs/EFFICIENCY.md)               |
-| Bounded 7-day LRU AI extraction cache (`extractEvidenceCached`, max 256 entries for verified Live AI outputs)                                                | ✅ Implemented + tested (`tests/forensics.test.ts`)  |
-| Build-time `next/font/google` (`DM_Sans`, `Manrope`) eliminating render-blocking Google Fonts CSS `@import`                                                  | ✅ `src/app/layout.tsx`, `src/app/globals.css`       |
-| Deterministic PDF structure, EML, INR word-math, and scam checks run locally with zero AI cost                                                               | ✅ `src/lib/forensics.ts`, `scam-rules.ts`, `eml.ts` |
+| Evidence                                                                                                                               | Status                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| One Workers app (`npm run cf:build` builds `.open-next/worker.js`); Worker `263e4618` live (verify/privacy fixes, deployed 1 Dec 2026) | ✅ [EFFICIENCY.md](docs/EFFICIENCY.md)               |
+| Bounded 7-day LRU AI extraction cache (`extractEvidenceCached`, max 256 entries for verified Live AI outputs)                          | ✅ Implemented + tested (`tests/forensics.test.ts`)  |
+| Build-time `next/font/google` (`DM_Sans`, `Manrope`) eliminating render-blocking Google Fonts CSS `@import`                            | ✅ `src/app/layout.tsx`, `src/app/globals.css`       |
+| Deterministic PDF structure, EML, INR word-math, and scam checks run locally with zero AI cost                                         | ✅ `src/lib/forensics.ts`, `scam-rules.ts`, `eml.ts` |
 
 ### Testing (was 98)
 
-| Evidence                                                                                                                                          | Status                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 117 Node tests + 4 Playwright E2E/axe suites = 121 total, all passing (run 1 Dec 2026)                                                            | ✅ Counted & verified                                                       |
-| Coverage gate 90/85 enforced in CI; measured `97.79%` lines / `88.34%` branches / `87.38%` functions (1 Dec 2026)                                 | ✅ `scripts/check-coverage.mjs`                                             |
-| Security + forensics suites: 23 security invariant + 12 forensics/EML/HMAC/cache + 5 route/hygiene + 6 RBAC permissions + 15 verdict engine tests | ✅ `tests/{security,forensics,verify-security,permissions,verdict}.test.ts` |
-| Groq extraction tested with stubbed fetch + failure fallbacks; Postgres RLS/RPC proven in PGlite (incl. migration 0005)                           | ✅ `tests/evidence.test.ts`, `tests/rls.test.ts`                            |
+| Evidence                                                                                                                                                                                                           | Status                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 128 Node tests + 4 Playwright E2E/axe suites = 132 total, all passing (run 1 Dec 2026)                                                                                                                             | ✅ Counted & verified                                                                                                     |
+| Coverage gate 90/85 enforced in CI; measured `93.19%` lines / `88.66%` branches / `85.26%` functions (1 Dec 2026)                                                                                                  | ✅ `scripts/check-coverage.mjs`                                                                                           |
+| Security + forensics suites: 23 security invariant + 13 forensics/EML/HMAC/cache + 5 route/hygiene + 6 RBAC permissions + 15 verdict engine + 4 public-verify digest + 4 private-submission + 9 ground-truth tests | ✅ `tests/{security,forensics,verify-security,permissions,verdict,verify-digest,private-submission,ground-truth}.test.ts` |
+| Groq extraction tested with stubbed fetch + failure fallbacks; Postgres RLS/RPC proven in PGlite (incl. migration 0005)                                                                                            | ✅ `tests/evidence.test.ts`, `tests/rls.test.ts`                                                                          |
 
 ### Accessibility (was 96)
 
@@ -211,9 +211,9 @@ Jay Shree's repo is the tied rank-1 build (`jaysrivastava10125/OfferTrust`, last
 | Dimension                  | OfferTrust (this repo, `a26d24a` + rank-1 apply + `754dd2b` merge)                                                                                                                                                            | Jay Shree (rank 1)                                                            |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Repo files                 | 125 (counted)                                                                                                                                                                                                                 | 130 (counted from GitHub tree)                                                |
-| Source files / lines       | 65 TS/TSX, 8,059 lines (counted)                                                                                                                                                                                              | 92 src files, 17,315 lines (README-claimed)                                   |
-| Tests                      | 121 total — 117 Node + 4 Playwright, all passing (run 1 Dec 2026)                                                                                                                                                             | 79 (README-claimed; 27 unit + 22 integration + 1 e2e + 17 security + 12 a11y) |
-| Coverage                   | 97.79% lines / 88.34% branches / 87.38% functions, gate 90/85 enforced in CI (measured 1 Dec 2026)                                                                                                                            | 82%+ core logic (README-claimed)                                              |
+| Source files / lines       | 66 TS/TSX, 8,451 lines (counted)                                                                                                                                                                                              | 92 src files, 17,315 lines (README-claimed)                                   |
+| Tests                      | 132 total — 128 Node + 4 Playwright, all passing (run 1 Dec 2026)                                                                                                                                                             | 79 (README-claimed; 27 unit + 22 integration + 1 e2e + 17 security + 12 a11y) |
+| Coverage                   | 93.19% lines / 88.66% branches / 85.26% functions, gate 90/85 enforced in CI (measured 1 Dec 2026)                                                                                                                            | 82%+ core logic (README-claimed)                                              |
 | Live deployment            | ✅ Cloudflare Workers, verified live 1 Dec 2026                                                                                                                                                                               | ❌ No live URL in README                                                      |
 | Real auth                  | ✅ Supabase Auth, verified live end to end                                                                                                                                                                                    | ✅ Firebase Auth                                                              |
 | Live AI extraction         | ✅ Groq, verified live on deployed demo                                                                                                                                                                                       | Gemini extraction in code, no live URL to prove it                            |
@@ -250,7 +250,7 @@ Live demo: https://offertrust.singhdindayal394.workers.dev — full judge flow l
 | Real auth / registration (candidate, HR, company)                                                             | Supabase Auth + RLS + org-onboarding migrations (`supabase/migrations/202611290001–202612010006`, all applied live); `PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true` in `wrangler.jsonc`; `profiles.role` + admin-only `set_profile_role()`; `/api/private` RLS-scoped | ✅ Live-verified end to end 30 Nov 2026 19:21 IST: confirmation email → callback → session, database-sourced role `candidate`; `GET /api/auth` returns the DB role; migrations 0001–0006 live, `edge_logs` confirmed `/auth/callback`                   |
 | Hash-chained audit log                                                                                        | `src/lib/domain/audit.ts`: `auditHash`, `verifyAuditChain`, legacy re-chaining on load                                                                                                                                                                                            | ✅ Unit + tamper tests pass; legacy entries re-chain on load; `/api/verify` returns `auditChainValid:true` live                                                                                                                                         |
 | Negative / invariant security tests                                                                           | `tests/security.test.ts` (23 tests): role self-assignment, revoked/expired consent, cross-issuer review, offer-bound grants, appeal scoping                                                                                                                                       | ✅ 23/23 pass                                                                                                                                                                                                                                           |
-| Coverage gate                                                                                                 | `scripts/check-coverage.mjs`: lines ≥ 90%, branches ≥ 85%, enforced in CI; measured 97.79% / 88.34% (1 Dec 2026)                                                                                                                                                                  | ✅ Gate passes                                                                                                                                                                                                                                          |
+| Coverage gate                                                                                                 | `scripts/check-coverage.mjs`: lines ≥ 90%, branches ≥ 85%, enforced in CI; measured 93.19% / 88.66% (1 Dec 2026)                                                                                                                                                                  | ✅ Gate passes                                                                                                                                                                                                                                          |
 | DNS TXT org verification                                                                                      | —                                                                                                                                                                                                                                                                                 | ✅ Implemented + 8 tests, verified 1 Dec 2026                                                                                                                                                                                                           |
 | OCR for scanned PDFs                                                                                          | —                                                                                                                                                                                                                                                                                 | ✅ Gated adapter implemented + 8 tests, verified 1 Dec 2026; needs OCR_SPACE_API_KEY secret — without it reports "not configured"; Groq has no vision model (re-verified live 1 Dec 2026)                                                               |
 | Blockchain immutable records                                                                                  | —                                                                                                                                                                                                                                                                                 | ❌ Not implemented (optional in PS; integrity via HMAC-SHA256 + hash-chained audit)                                                                                                                                                                     |
@@ -292,10 +292,10 @@ Accessibility:
   shared `src/lib/http.ts` bounded stream readers/origin checks, real
   RLS-backed `/api/private` route (`503` fail-closed when unconfigured), and
   database-backed roles via migration 0005.
-- **WCAG 2.1 AA + CI test suite:** 117 Node tests + 4 Playwright E2E/axe
-  suites (`121` total, all passing 1 Dec 2026) covering desktop, tablet (`768px`), mobile (`390px`),
+- **WCAG 2.1 AA + CI test suite:** 128 Node tests + 4 Playwright E2E/axe
+  suites (`132` total, all passing 1 Dec 2026) covering desktop, tablet (`768px`), mobile (`390px`),
   `/verify`, and `/account` under the `90% / 85%` coverage gate (measured
-  `97.79%` lines / `88.34%` branches, 1 Dec 2026).
+  `93.19%` lines / `88.66%` branches, 1 Dec 2026).
 - **Login-first entry:** the landing leads with real Sign in / Create account
   (5 roles, database-sourced) and keeps the synthetic demo as a guest path;
   the workspace topbar shows the signed-in user and DB role.
@@ -309,32 +309,34 @@ Accessibility:
   OCR "not configured" (no key yet) is treated honestly, never as a pass or a
   failure.
 
-## Test inventory (121 total, all passing, run 1 Dec 2026)
+## Test inventory (132 total, all passing, run 1 Dec 2026)
 
-| File                            | Tests | Covers                                                                                                                                                                              |
-| ------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/domain.test.ts`          | 13    | Fixture hashes, consent scoping, lifecycle, fraud/appeals, analytics median, issuance, org gating                                                                                   |
-| `tests/security.test.ts`        | 23    | Negative/invariant suite: role guards, revoked/expired consent, offer-bound grants, cross-issuer review, appeal scoping, audit-chain tamper, Groq-only health                       |
-| `tests/forensics.test.ts`       | 12    | PDF structure/layout forensics, 4-gram Jaccard near-duplicates, INR Lakhs/Crores math, scam rules, `.eml` parser, HMAC signing, 7-day LRU AI cache, `/verify`                       |
-| `tests/api.test.ts`             | 4     | Real HTTP: persistence, concurrent retries, consent/revoke, visitor isolation, CSRF, role forgery, auth-closed behavior, HR issuance, `/api/verify`                                 |
-| `tests/verify-security.test.ts` | 5     | Secret scanning hygiene, `<= 300`-line source modularity gate, CSP/security headers, closed `/api/private` + zero-PII `/api/verify` contracts, verdict fields on POST `/api/verify` |
-| `tests/evidence.test.ts`        | 3     | Groq extraction via stubbed fetch (success + failure fallback), quote validation                                                                                                    |
-| `tests/live-config.test.ts`     | 2     | Auth enablement rules, origin comparison, localhost + malformed URLs                                                                                                                |
-| `tests/rls.test.ts`             | 1     | Postgres RLS/RPC in PGlite incl. migrations `0005`–`0006` (`profiles.role`, `anon` denial on `set_profile_role`, `(select auth.uid())` policies)                                    |
-| `tests/onboarding.test.ts`      | 1     | Company onboarding: receipts, pending membership, MFA admin review, tenant isolation                                                                                                |
-| `tests/shared-store.test.ts`    | 1     | Shared demo store behavior                                                                                                                                                          |
-| `tests/dns.test.ts`             | 8     | DNS-over-HTTPS TXT lookup: marker found/absent, NXDOMAIN, HTTP error, fetch rejection, timeout, invalid domain, TXT segment parsing                                                 |
-| `tests/crypto.test.ts`          | 7     | HMAC-SHA256 offer signatures: round-trip, field tamper, signature tamper, malformed signatures, canonical JSON, configured/ephemeral key modes                                      |
-| `tests/ground-truth.test.ts`    | 8     | Company ground-truth compare: no-baseline, in-range match, out-of-range mismatch, unapproved/missing org, submission digest/CTC/reference match                                     |
-| `tests/ocr.test.ts`             | 8     | HTTP OCR fallback (OCR.space, stubbed fetch): success, not-configured, provider error, HTTP failure, 1 MiB cap, embedded-first, OCR fallback, both-fail                             |
-| `tests/permissions.test.ts`     | 6     | RBAC matrix: completeness, per-role `can()` checks, `requirePermission` denied combinations, wiring regression through domain mutations                                             |
-| `tests/verdict.test.ts`         | 15    | Deterministic verdict engine: all four verdicts reachable, MISMATCH outranks SUSPICIOUS, DNS/OCR caps, determinism, advisory-only flag                                              |
-| `tests/browser/journey.spec.ts` | 4     | Playwright: judge flow, HR flow, desktop/tablet/mobile overflow + keyboard + axe WCAG 2.1 AA across all roles, `/verify`, and `/account`                                            |
+| File                               | Tests | Covers                                                                                                                                                                                            |
+| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/domain.test.ts`             | 14    | Fixture hashes, consent scoping, lifecycle, fraud/appeals, analytics median, issuance, org gating, per-offer letter-digest binding                                                                |
+| `tests/security.test.ts`           | 23    | Negative/invariant suite: role guards, revoked/expired consent, offer-bound grants, cross-issuer review, appeal scoping, audit-chain tamper, Groq-only health                                     |
+| `tests/forensics.test.ts`          | 13    | PDF structure/layout forensics, 4-gram Jaccard near-duplicates, INR Lakhs/Crores math, scam rules, `.eml` parser, HMAC signing, 7-day LRU AI cache, `/verify`, distinct-candidate cohort counting |
+| `tests/api.test.ts`                | 4     | Real HTTP: persistence, concurrent retries, consent/revoke, visitor isolation, CSRF, role forgery, auth-closed behavior, HR issuance, `/api/verify`                                               |
+| `tests/verify-security.test.ts`    | 5     | Secret scanning hygiene, `<= 300`-line source modularity gate, CSP/security headers, closed `/api/private` + zero-PII `/api/verify` contracts, verdict fields on POST `/api/verify`               |
+| `tests/verify-digest.test.ts`      | 4     | Public verify digest binding: valid reference + wrong digest is Not Found, wrong reference + valid digest is Not Found, both/either alone verify                                                  |
+| `tests/private-submission.test.ts` | 4     | Private upload verification decision: exact match verifies; digest mismatch, no offer, unverified/expired/withdrawn offers go to human review                                                     |
+| `tests/evidence.test.ts`           | 3     | Groq extraction via stubbed fetch (success + failure fallback), quote validation                                                                                                                  |
+| `tests/live-config.test.ts`        | 2     | Auth enablement rules, origin comparison, localhost + malformed URLs                                                                                                                              |
+| `tests/rls.test.ts`                | 1     | Postgres RLS/RPC in PGlite incl. migrations `0005`–`0006` (`profiles.role`, `anon` denial on `set_profile_role`, `(select auth.uid())` policies)                                                  |
+| `tests/onboarding.test.ts`         | 1     | Company onboarding: receipts, pending membership, MFA admin review, tenant isolation                                                                                                              |
+| `tests/shared-store.test.ts`       | 1     | Shared demo store behavior                                                                                                                                                                        |
+| `tests/dns.test.ts`                | 8     | DNS-over-HTTPS TXT lookup: marker found/absent, NXDOMAIN, HTTP error, fetch rejection, timeout, invalid domain, TXT segment parsing                                                               |
+| `tests/crypto.test.ts`             | 7     | HMAC-SHA256 offer signatures: round-trip, field tamper, signature tamper, malformed signatures, canonical JSON, configured/ephemeral key modes                                                    |
+| `tests/ground-truth.test.ts`       | 9     | Company ground-truth compare: no-baseline, in-range match, out-of-range mismatch, unapproved/missing org, submission digest/CTC/reference match, no exact compensation in public results          |
+| `tests/ocr.test.ts`                | 8     | HTTP OCR fallback (OCR.space, stubbed fetch): success, not-configured, provider error, HTTP failure, 1 MiB cap, embedded-first, OCR fallback, both-fail                                           |
+| `tests/permissions.test.ts`        | 6     | RBAC matrix: completeness, per-role `can()` checks, `requirePermission` denied combinations, wiring regression through domain mutations                                                           |
+| `tests/verdict.test.ts`            | 15    | Deterministic verdict engine: all four verdicts reachable, MISMATCH outranks SUSPICIOUS, DNS/OCR caps, determinism, advisory-only flag                                                            |
+| `tests/browser/journey.spec.ts`    | 4     | Playwright: judge flow, HR flow, desktop/tablet/mobile overflow + keyboard + axe WCAG 2.1 AA across all roles, `/verify`, and `/account`                                                          |
 
 `tests/api.test.ts` and the Playwright journeys need a running server
-(`npm start`); the other 113 Node tests run standalone. Counts above are
+(`npm start`); the other 124 Node tests run standalone. Counts above are
 `test("name", …)` cases counted from the files, not runtime assertions; the
-runner reported 117 Node + 4 Playwright passing (121 total) on 1 Dec 2026.
+runner reported 128 Node + 4 Playwright passing (132 total) on 1 Dec 2026.
 
 ## Live verification status (checked 1 Dec 2026)
 
@@ -349,20 +351,22 @@ runner reported 117 Node + 4 Playwright passing (121 total) on 1 Dec 2026.
 - **Live signup verified end to end 19:21 IST:** confirmation email →
   callback → session; `GET /api/auth` returned the user with database-sourced
   profile role `candidate`.
-- Worker `371f1c9c-800a-4716-80e9-90913d299f72` (RBAC permission matrix +
-  deterministic verdict engine, deployed 1 Dec 2026): health `{ok, synthetic-only,
+- Worker `263e4618-ba05-4613-9551-c1256cbabead` (verify/privacy fixes, deployed 1 Dec 2026): health `{ok, synthetic-only,
 aiConfigured:true, signingConfigured:true, authConfigured:true}`;
   `/api/verify?reference=OT-DEMO-1042` 200 (`signatureValid:true,
 auditChainValid:true`, `groundTruth.verdict:"no-baseline"`); POST
   `/api/verify` clean scan with reference 200 (`referenceMatch:true`,
   `roleMatch:true`, verdict `VERIFIED`, `advisoryOnly:true`); fee-text scan
   returns verdict `SUSPICIOUS`; `/verify` and `/account` 200; demo start
-  200 with `auditIntegrity.valid:true`;
+  200 with `auditIntegrity.valid:true`; after a Verified fixture upload,
+  `GET /api/verify?reference=OT-DEMO-1042&digest=<wrong>` returns
+  `found:false`, `verified:false` (`Not Found` — wrong-digest fix verified
+  live);
   landing bundle contains `Sign in`, `Create account`, `Try demo`.
 - Worker secrets present (names only): `GROQ_API_KEY`,
   `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
   `OFFER_SIGNING_SECRET`.
-- The merge commit on `main` combines `754dd2b` (RLS hardening, migration 0006) with the rank-1 apply. The deployed Worker `371f1c9c` runs the current tree's `src/` code exactly — the RBAC matrix and deterministic verdict engine are included, and the live Worker matches the repo's application code.
+- The merge commit on `main` combines `754dd2b` (RLS hardening, migration 0006) with the rank-1 apply. The deployed Worker `263e4618` runs the current tree's `src/` code exactly — the RBAC matrix, deterministic verdict engine, and the five verify/privacy fixes are included, and the live Worker matches the repo's application code.
 
 ## Run and verify
 
@@ -450,7 +454,7 @@ Keep the Docker port bound to loopback; terminate HTTPS in your reverse proxy. O
 
 Codex read the complete supplied prompt and kit. The implementation prompt emphasized server allowlists and evidence-backed extraction rather than hiding React fields. The first tests found a proxy-origin mismatch and a legacy PDF parser/runtime failure; the fix used configured exact origins and current PDF.js, followed by passing HTTP/browser checks. The extraction instruction was refined to require the field label as well as the INR amount in every exact quote; code rejects unsupported figures. `fixtures/expected.json` is consumed only by tests. All sample people and companies are fictional.
 
-Commit `a26d24a` (30 Nov 2026, built on the owner's laptop) added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. It was verified (format, lint, typecheck, 64/64 Node tests, 4/4 Playwright, build, Workers build) and deployed as Worker `ab8ad22b` the same night. On 1 Dec 2026 the rank-1 apply added DNS TXT verification, a gated OCR.space adapter, company ground-truth compare, the CI unit + release split and 31 tests (95/95 Node + 4/4 Playwright = 99 total; coverage 97.27% / 88.72% / 87.94%), and deployed as Worker `1a2fddf0` from the working tree. On 1 Dec 2026 a further update added the formal RBAC permission matrix (`src/lib/auth/permissions.ts`, 20 permissions × 5 roles, wired into all domain mutations and API route gates) and the deterministic verdict engine (`src/lib/verdict.ts`, VERIFIED / MISMATCH / SUSPICIOUS / UNVERIFIABLE, advisory only, wired into `POST /api/verify` and the `/verify` page), with 22 new tests (117/117 Node + 4/4 Playwright = 121 total; coverage 97.79% / 88.34% / 87.38%), and deployed as Worker `371f1c9c`. No competitor code is copied anywhere in this repository; all code is original.
+Commit `a26d24a` (30 Nov 2026, built on the owner's laptop) added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. It was verified (format, lint, typecheck, 64/64 Node tests, 4/4 Playwright, build, Workers build) and deployed as Worker `ab8ad22b` the same night. On 1 Dec 2026 the rank-1 apply added DNS TXT verification, a gated OCR.space adapter, company ground-truth compare, the CI unit + release split and 31 tests (95/95 Node + 4/4 Playwright = 99 total; coverage 97.27% / 88.72% / 87.94%), and deployed as Worker `1a2fddf0` from the working tree. On 1 Dec 2026 a further update added the formal RBAC permission matrix (`src/lib/auth/permissions.ts`, 20 permissions × 5 roles, wired into all domain mutations and API route gates) and the deterministic verdict engine (`src/lib/verdict.ts`, VERIFIED / MISMATCH / SUSPICIOUS / UNVERIFIABLE, advisory only, wired into `POST /api/verify` and the `/verify` page), with 22 new tests (117/117 Node + 4/4 Playwright = 121 total; coverage 97.79% / 88.34% / 87.38%), and deployed as Worker `371f1c9c`. A later 1 Dec 2026 update fixed five verification/privacy findings (wrong-digest verification, one-candidate cohort counting, fixture-digest reuse on issuance, exact salary figures in public ground truth, unpersisted private uploads), with 11 new tests (128/128 Node + 4/4 Playwright = 132 total; coverage 93.19% / 88.66% / 85.26%), and deployed as Worker `263e4618`. No competitor code is copied anywhere in this repository; all code is original.
 
 See [verification evidence](docs/VERIFICATION.md) for pass/blocked distinctions and remaining hardening work. Final Hack2skill submission is the participant’s responsibility; no submission was made by the agent.
 

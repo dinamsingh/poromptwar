@@ -115,6 +115,24 @@ test("HR issuance, org approval, notifications, transparency and multi-subject a
   await page
     .getByRole("button", { name: "Verify original", exact: true })
     .click();
+  // The fixture PDF is not OT-DEMO-2099's letter, so the upload stays
+  // Pending Verification until a human reviews it — that review is what
+  // makes the offer verified and the comparison visible.
+  await page
+    .getByRole("button", { name: "Reviewer Demo admin", exact: true })
+    .click();
+  const pending = page
+    .locator(".reviewcard")
+    .filter({ hasText: "OT-DEMO-2099" });
+  await pending
+    .getByLabel("Human review reason")
+    .fill("Confirmed the submitted letter matches the issued offer record.");
+  await pending
+    .getByRole("button", { name: "Verify after human review" })
+    .click();
+  await page
+    .getByRole("button", { name: "Candidate Asha", exact: true })
+    .click();
   await expect(page.locator(".comparisonlist")).toContainText("Neem Labs");
 
   await page

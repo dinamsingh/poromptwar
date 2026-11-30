@@ -8,8 +8,8 @@ from the deployed Worker and the repository; nothing here is a projection.
 - One Cloudflare Workers app (OpenNext packaging) serves the whole product
   — frontend, API routes, and the demo store — at
   https://offertrust.singhdindayal394.workers.dev. No separate API server.
-- Current live deployment (`371f1c9c-800a-4716-80e9-90913d299f72`, 1 Dec 2026,
-  RBAC permission matrix + deterministic verdict engine) runs the same OpenNext Workers packaging; historical
+- Current live deployment (`263e4618-ba05-4613-9551-c1256cbabead`, 1 Dec 2026,
+  verify/privacy fixes) runs the same OpenNext Workers packaging; historical
   Worker v10 (`8fc60930`) measured total upload `9,936.72 KiB` / gzip
   `2,081.71 KiB`, dominated by the Next.js server runtime and `unpdf`.
 - Static assets are served from the Workers assets binding; the demo store

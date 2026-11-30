@@ -98,6 +98,73 @@ permission)` throws the same `Denied` error as the old `requireRole` and
   verdicts reachable, DNS/OCR caps, determinism, MISMATCH outranks
   SUSPICIOUS) and the `/verify` Playwright journey.
 
+## Verification & privacy fixes (1 Dec 2026)
+
+Five findings from an external review were each reproduced against the
+code before any fix; all five were real. Each fix below names the file
+and the regression test that now guards it.
+
+1. **Wrong digest could verify (fixed, `src/lib/domain/verify.ts`).**
+   `publicVerifyOffer` looked an offer up by reference OR digest, so a
+   valid reference plus an incorrect SHA-256 still returned
+   `verified:true` (reproduced locally). When both identifiers are
+   supplied they must now match the SAME offer; a disagreement returns
+   `Not Found` with `verified:false`. Proven by
+   `tests/verify-digest.test.ts` (4 tests) and verified live on Worker
+   `263e4618`: after a Verified fixture upload, reference + wrong digest
+   returns `found:false`, `verified:false`.
+2. **One candidate's offers counted as many contributors (fixed,
+   `src/lib/analytics.ts`).** `scenarioAnalytics` keyed cohort rows by
+   `candidate:reference`, so one candidate with five verified offers
+   published a five-"candidate" aggregate built from one person
+   (reproduced: a `Neem Labs · Designer` group with `sampleSize: 5`).
+   Rows are now one per distinct candidate per company/role (de-duplicated
+   before aggregation), so a single candidate's offers can never satisfy
+   the ≥5-distinct-candidate threshold. Proven by
+   `tests/forensics.test.ts` ("one candidate's five offers count as one
+   contributor").
+3. **New offers reused the fixture digest (fixed,
+   `src/lib/domain/offers.ts`).** `issueOffer` defaulted `digest` to
+   `ORIGINAL_HASH`, so any newly issued offer (different salary/role)
+   verified against the bundled fixture PDF. A new offer now binds to its
+   own letter digest — SHA-256 of its canonical letter text
+   (`offerLetterText` / `offerLetterDigest`, re-derivable from the stored
+   record) — or to the real letter PDF's SHA-256 when the issuer supplies
+   it (validated as 64-hex). The fixture PDF therefore correctly goes to
+   human review for a new offer instead of auto-verifying. Proven by
+   `tests/domain.test.ts` (new letter-digest test + updated issuance test)
+   and the updated API/E2E journeys.
+4. **Public ground truth exposed exact salaries (fixed,
+   `src/lib/ground-truth.ts`).** The public `GET /api/verify` result
+   carried `ctcBaseline {min, max}` plus signals with exact ₹ figures,
+   and `POST /api/verify`'s mismatch signal revealed the issued CTC
+   ("CTC ₹9,00,000 differs from the issued ₹12,00,000") — a CTC oracle
+   (both reproduced). The result now carries a count only
+   (`ctcBaseline {count}`); signals say only whether the CTC is within
+   the range / matches / differs, with no figures anywhere in the public
+   response. The range is still computed internally for the `ctcMatch`
+   verdict. Proven by `tests/ground-truth.test.ts` (no-figures
+   assertions) and `tests/verdict.test.ts` (updated baseline shape).
+5. **Private uploads were analysed but never saved (fixed,
+   `src/app/api/private/route.ts`, `src/lib/private-submission.ts`,
+   `src/lib/supabase/server.ts`).** The authenticated PDF endpoint
+   computed a storage path and returned the analysis without uploading
+   bytes to Storage or inserting a `submitted_documents` row, so the
+   review queue (`GET /api/private`) could never be populated. Uploads
+   now persist: bytes go to the private `offer-documents` bucket and a
+   submission row is created (Verified only on an exact SHA-256 match to
+   a current verified issued offer for the same reference, else Pending
+   Verification for human review), with an audit event. A new
+   `reviewSubmission` action lets reviewers/admins — or the issuing
+   organisation's issuer — decide queued submissions. The write path
+   uses a server-only client because the bucket policy is server-only
+   and no INSERT policy exists for authenticated users; ownership
+   (`candidate_id` = the signed-in user) is enforced in code, and a
+   storage failure returns 503 instead of a partial success. The
+   decision logic is proven by `tests/private-submission.test.ts` (4
+   tests). Live end-to-end persistence (real Supabase Auth + upload) is
+   still unverified — it needs a signed-in session, not a demo cookie.
+
 ## Cryptographic Integrity, Forensics, and Headers
 
 - **HMAC-SHA256 Offer Attestations (`src/lib/crypto.ts`):** Issued and seeded
@@ -173,16 +240,18 @@ permission)` throws the same `Denied` error as the old `requireRole` and
 
 ## Negative / invariant test suite
 
-`tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (12 tests),
+`tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (13 tests),
 `tests/permissions.test.ts` (6 tests), `tests/verdict.test.ts` (15 tests),
-and `tests/verify-security.test.ts` (5 tests) prove security invariants and
+`tests/verify-security.test.ts` (5 tests), `tests/verify-digest.test.ts`
+(4 tests), `tests/private-submission.test.ts` (4 tests), and
+`tests/ground-truth.test.ts` (9 tests) prove security invariants and
 denials: role self-assignment forbidden, revoked/expired consent returns
 "Consent required", consent bound to one offer id, cross-issuer review
 denied, appeals limited to the affected subject, lifecycle and case
 transitions outside the allowed map denied, wrong request codes create no
 access, health endpoint reports AI as configured only for Groq, zero-PII
 public `/api/verify` responses, HMAC tamper detection, and closed
-`/api/private` `503` guard. Total suite: 117 Node tests +
+`/api/private` `503` guard. Total suite: 128 Node tests +
 4 Playwright E2E/axe suites (see [README.md](../README.md)).
 
 ## Not implemented (stated plainly)
@@ -200,5 +269,7 @@ public `/api/verify` responses, HMAC tamper detection, and closed
   `/auth/callback` `303` redirect, and the owner completed Supabase Dashboard
   URL/Auth setup. What remains unprovisioned/unwired for real-data launch:
   `platform_admins` currently has `0` admins / `0` MFA factors, custom SMTP
-  is not configured, and genuine-document Storage upload/scanning + live
-  org/issuance UI remain gated in `synthetic-only` mode.
+  is not configured, and the private-upload persistence path (storage +
+  submission row + review action, wired 1 Dec 2026) is deployed but its
+  live end-to-end run with a real signed-in session is still unverified, so
+  genuine-document launch stays gated in `synthetic-only` mode.
