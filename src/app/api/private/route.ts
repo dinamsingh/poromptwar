@@ -6,6 +6,7 @@ import { privateJson, readBoundedBody } from "@/lib/http";
 import { sessionClient } from "@/lib/supabase/server";
 import { analyzePdfDocument } from "@/lib/forensics";
 import { compensationText, extractEvidenceCached } from "@/lib/evidence";
+import { extractDocumentText } from "@/lib/ocr";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -127,7 +128,19 @@ export async function POST(req: NextRequest) {
         return privateJson({ error: "Invalid PDF signature." }, 400);
       }
       const digest = createHash("sha256").update(bytes).digest("hex");
-      const text = await compensationText(bytes);
+      let text: string;
+      try {
+        text = await compensationText(bytes);
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          e.message.startsWith("No selectable compensation text")
+        ) {
+          const ocr = await extractDocumentText(bytes);
+          if (!ocr.text) throw e;
+          text = ocr.text;
+        } else throw e;
+      }
       const [forensics, evidence] = await Promise.all([
         analyzePdfDocument(bytes),
         extractEvidenceCached(text, digest),

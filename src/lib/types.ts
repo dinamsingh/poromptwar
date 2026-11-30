@@ -35,6 +35,10 @@ export type Organization = {
   evidenceNote?: string;
   reviewReason?: string;
   rejected?: boolean;
+  dnsCheckedAt?: string;
+  dnsTxtFound?: boolean;
+  dnsMarkerFound?: boolean;
+  dnsError?: string;
 };
 
 export type Membership = {

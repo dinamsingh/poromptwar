@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Denied, normalizeState, requireRole } from "./state";
 import { audit } from "./audit";
 import { notify } from "./notifications";
+import type { DnsTxtCheck } from "../dns";
 import type { Organization, State } from "../types";
 
 export function requestOrg(
@@ -85,6 +86,32 @@ export function reviewOrg(
     "issuer",
     `${org.name} ${approve ? "approved" : "rejected"}`,
     reason.trim(),
+  );
+  return org;
+}
+
+export function recordDnsCheck(
+  s: State,
+  orgId: string,
+  check: DnsTxtCheck,
+): Organization {
+  normalizeState(s);
+  requireRole(s, "reviewer", "issuer");
+  const org = s.organizations.find((o) => o.id === orgId);
+  if (!org) throw new Denied("Organization not found.");
+  org.dnsCheckedAt = check.checkedAt;
+  org.dnsTxtFound = check.checked;
+  org.dnsMarkerFound = check.markerFound;
+  org.dnsError = check.error ?? undefined;
+  audit(
+    s,
+    "Organization DNS checked",
+    org.name,
+    check.markerFound
+      ? "Marker found"
+      : check.checked
+        ? "No marker"
+        : "Lookup failed",
   );
   return org;
 }

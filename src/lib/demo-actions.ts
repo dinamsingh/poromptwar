@@ -80,5 +80,9 @@ export const demoActionSchema = z.discriminatedUnion("action", [
     approve: z.boolean(),
     reason: z.string().min(12).max(500),
   }),
+  z.object({
+    action: z.literal("checkDomain"),
+    orgId: z.string().min(1).max(80),
+  }),
   z.object({ action: z.literal("readNotifications") }),
 ]);

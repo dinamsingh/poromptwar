@@ -28,12 +28,15 @@ import {
   issueOffer,
   requestOrg,
   reviewOrg,
+  recordDnsCheck,
   markNotificationsRead,
   ORIGINAL_HASH,
   CHANGED_HASH,
   type Role,
 } from "@/lib/domain";
 import { compensationText, extractEvidenceCached } from "@/lib/evidence";
+import { extractDocumentText } from "@/lib/ocr";
+import { verifyOrgDomain } from "@/lib/dns";
 import { analyzePdfDocument } from "@/lib/forensics";
 
 export const runtime = "nodejs";
@@ -102,7 +105,17 @@ export async function POST(req: NextRequest) {
         throw new Denied(
           "Public demo accepts only the two bundled fictional PDFs. Use authenticated /api/private for custom uploads.",
         );
-      await compensationText(bytes);
+      try {
+        await compensationText(bytes);
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          e.message.startsWith("No selectable compensation text")
+        ) {
+          const ocr = await extractDocumentText(bytes);
+          if (!ocr.text) throw e;
+        } else throw e;
+      }
       const priorDocs = s.submissions
         .filter((x) => x.forensics?.textShingles?.length)
         .map((x) => ({ id: x.id, shingles: x.forensics!.textShingles }));
@@ -146,6 +159,17 @@ export async function POST(req: NextRequest) {
 
     const t = await token(req);
     await limit("operations:" + t, 500, 3600);
+    if (body.action === "checkDomain") {
+      await limit("check-domain:" + t, 30, 3600);
+      const before = (await read(t))!;
+      const org = before.organizations.find((o) => o.id === body.orgId);
+      if (!org || !org.domain) throw new Denied("Organization not found.");
+      const check = await verifyOrgDomain(org.domain);
+      const result = await mutate(t, (s) =>
+        recordDnsCheck(s, body.orgId, check),
+      );
+      return privateJson(result);
+    }
     if (body.action === "extract") {
       const before = (await read(t))!;
       requireRole(before, "reviewer", "issuer");
@@ -170,7 +194,19 @@ export async function POST(req: NextRequest) {
           digest: sub.digest,
         };
       });
-      const text = await compensationText(fixtureBytes(subMeta.file));
+      let text: string;
+      try {
+        text = await compensationText(fixtureBytes(subMeta.file));
+      } catch (e) {
+        if (
+          e instanceof Error &&
+          e.message.startsWith("No selectable compensation text")
+        ) {
+          const ocr = await extractDocumentText(fixtureBytes(subMeta.file));
+          if (!ocr.text) throw e;
+          text = ocr.text;
+        } else throw e;
+      }
       const evidence = await extractEvidenceCached(text, subMeta.digest);
       await mutate(t, (s) => {
         const sub = s.submissions.find((x) => x.id === body.id);

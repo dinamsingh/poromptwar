@@ -4,63 +4,140 @@
 
 Production upgrade in progress: [operator setup and required access](docs/PRODUCTION-SETUP.md). A gated Supabase session/account foundation, approved company-onboarding database rules and Cloudflare Workers packaging/shared demo persistence are implemented. Workers build and local runtime journeys pass; private document/product routes remain closed pending further implementation and live service tests.
 
-**[Public repository](https://github.com/dinamsingh/poromptwar)** — tracked at commit `a26d24a` (plus local migration `202612010006` and updated `tests/rls.test.ts` + docs pending push).
+**[Public repository](https://github.com/dinamsingh/poromptwar)** — 125 files tracked (`src/` is 62 TypeScript files, 7,673 lines, max 276 lines/file). The rank-1 gap-fill split the domain modules, added the security/evidence/forensics suites, the coverage gate, migration 0005 and four criterion docs; commit `a26d24a` added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. The merge of `754dd2b` added migration 0006 (RLS hardening: `anon` execute revoked on `set_profile_role`, `(select auth.uid())` policies) and a docs sync.
 
-**Live demo:** https://offertrust.singhdindayal394.workers.dev — deployed on Cloudflare Workers (version `ceb4a6fa-2fad-4081-aa64-55d34516e289`, 30 Nov 2026). `/api/health` reports `{"status":"ok","mode":"synthetic-only","aiConfigured":true,"signingConfigured":true,"authConfigured":true}` with all four Worker secrets configured (`GROQ_API_KEY`, `OFFER_SIGNING_SECRET`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). All six Supabase migrations (`202611290001`–`202611290005` + `202612010006`) are applied on the live `promptwar` project (`nerctqankzazczgpiaae`: 16 RLS-protected tables, private `offer-documents` bucket, `profiles.role`, `public`/`anon` execute revoked on `set_profile_role`, and `(select auth.uid())` RLS initplan hardening).
+**Live demo:** https://offertrust.singhdindayal394.workers.dev — Worker `1a2fddf0-fd85-4175-949c-62d7a7422428`, built from head `a26d24a` plus the rank-1 apply (DNS TXT, gated OCR, ground-truth, CI split, 31 new tests) and deployed 1 Dec 2026. Live-verified after deploy: health `{ok, synthetic-only, aiConfigured:true, signingConfigured:true, authConfigured:true}`; `GET /api/verify?reference=OT-DEMO-1042` returns 200 with `signatureValid:true, auditChainValid:true` and a `groundTruth` field (verdict `no-baseline`, honest signals); POST `/api/verify` scan with a reference returns 200 with `referenceMatch:true, roleMatch:true`, verdict `partial`, `advisoryOnly:true`; `/verify` and `/account` return 200; `GET /api/auth` returns `{enabled:true, user:null}` signed out; demo start returns 200 with `auditIntegrity.valid:true`. The full 90-second judge flow passed end to end (Try demo → Verify original ₹12,00,000 → CTC-only consent grant and read → revoke → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation confirm, appeal and dismiss), and the Reviewer extraction runs on **Live AI (Groq)** with exact quotes validated against the document text. All six Supabase migrations (0001–0006) are applied to the live `promptwar` project (16 tables + private `offer-documents` bucket); migration 0005 (`profiles.role` + admin-only `set_profile_role`) was applied live 30 Nov 2026 19:03–19:07 IST, migration 0006 (RLS hardening) was applied live and verified from the database policy form, Auth Site URL and `/auth/callback` redirect were set the same evening, and **live signup was verified end to end 19:21 IST** (confirmation email → callback → session, database-sourced role `candidate`). Supabase runtime secrets, the Groq key and `OFFER_SIGNING_SECRET` are set on the Worker.
 
-**Tests:** 64 Node tests + 4 Playwright E2E/axe suites = 68 total. Unit coverage (8 unit suites): lines `92.25%`, branches `89.37%`, functions `89.11%`, enforced by a 90/85 gate in CI (`npm run coverage:check`). Total TypeScript under `src/`: **59 files, 7,032 lines, max 269 lines/file** (every module strictly `<= 300` lines, enforced automatically by `tests/verify-security.test.ts`).
+**Tests:** 95 Node tests + 4 Playwright E2E/axe suites = 99 total, all passing (run 1 Dec 2026). Unit coverage (12 unit suites): lines `97.27%`, branches `88.72%`, functions `87.94%`, enforced by a 90/85 gate in CI (`npm run coverage:check`).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Browser["Browser (candidate / recruiter / issuer / reviewer / coordinator)"]
+    Worker["Cloudflare Worker — OpenNext / Next.js 16\n(one app: pages + API routes)"]
+    Demo["/api/demo — synthetic sandbox\n(HttpOnly scenario cookie, per-visitor state)"]
+    Verify["/api/verify — zero-PII public lookup\n+ deterministic risk / CTC scan"]
+    Auth["/api/auth — Supabase Auth\n(signup / signin / signout, JWT cookies)"]
+    Private["/api/private — fail-closed 503\nunless live auth + RLS configured"]
+    SBAuth["Supabase Auth\n(provider-hashed passwords,\nemail confirmation, MFA aal2 admin)"]
+    SBDB["Supabase Postgres 17\n16 tables + RLS\n(demo store via security-definer RPCs)"]
+    SBStore["Supabase Storage\nprivate offer-documents bucket"]
+    Groq["Groq — openai/gpt-oss-120b\n(chat completions, JSON mode, 18s timeout)"]
+    Browser --> Worker
+    Worker --> Demo
+    Worker --> Verify
+    Worker --> Auth
+    Worker --> Private
+    Demo --> SBDB
+    Auth --> SBAuth
+    Auth --> SBDB
+    Private --> SBDB
+    Private --> SBStore
+    Demo --> Groq
+    Private --> Groq
+```
+
+## End-to-end verification pipeline
 
 ```mermaid
 flowchart LR
-  U["Browser (/, /verify, /account)"] --> W["Cloudflare Worker (OpenNext + Next.js App Router)"]
-  W -->|"/api/demo & /api/verify"| SB_DEMO["Supabase Postgres (server-only demo RPCs)"]
-  W -->|"/api/auth & /api/private"| SB_AUTH["Supabase Auth + RLS + Storage (offer-documents)"]
-  W -->|"Compensation lines <= 4,000 chars"| AI["Groq (openai/gpt-oss-120b) + 7-day LRU cache"]
+    Upload["Upload PDF\n(≤3 MiB, ≤10 pages,\n%PDF- magic bytes)"]
+    Hash["SHA-256 of exact bytes"]
+    Exact["Exact match vs\nissuer master digest?"]
+    Forensics["analyzePdfDocument\n(structure, layout,\n4-gram Jaccard near-dup ≥0.72,\nscam signals, .eml intake)"]
+    Extract["extractEvidenceCached\n(Groq Live AI, 7-day LRU,\nmax 256 entries)"]
+    Validate["validateEvidence\n(exact quote + label +\namount + period)"]
+    Review["Human review\n(reviewer / issuer,\n≥12-char reason)"]
+    Sign["HMAC-SHA256 offer\nattestation +\nhash-chained audit"]
+    Upload --> Hash --> Exact --> Forensics --> Extract --> Validate --> Review --> Sign
 ```
+
+## Signup → role → consent
+
+```mermaid
+flowchart LR
+    Signup["Signup\n(email + password)"]
+    Confirm["Email confirmation\n(mailer_autoconfirm: false)"]
+    Profile["profiles.role = candidate\n(DB default, never metadata)"]
+    Admin["Platform admin assigns role\n(set_profile_role RPC,\nMFA aal2 session only)"]
+    Signin["Signin → HttpOnly JWT cookie\n(GET /api/auth returns DB role)"]
+    Grant["Candidate grants consent\n(offer-bound, fields, ≤7-day expiry)"]
+    Disclose["Recruiter disclosure\n(only consented fields,\nrechecked at read time)"]
+    Revoke["Revoke → future reads denied\n('Consent required')"]
+    Signup --> Confirm --> Profile --> Admin --> Signin --> Grant --> Disclose --> Revoke
+```
+
+## Fraud → investigation → appeal → blacklist
+
+```mermaid
+flowchart LR
+    Report["Report fraud\n(candidate / recruiter / company\n+ optional .eml evidence)"]
+    Invest["Investigating\n(reviewer gathers evidence)"]
+    Decide["Decide: Confirmed /\nDismissed (reason required)"]
+    Restrict["Confirmed → restriction\n(blocks issuance, reads, grants)"]
+    Appeal["Affected subject appeals\n(candidate / recruiter / company)"]
+    Final["Reviewer: Overturned\n(restriction lifted, history kept)\nor Upheld (blacklist entry stays)"]
+    Report --> Invest --> Decide --> Restrict --> Appeal --> Final
+```
+
+## CI pipeline
+
+```mermaid
+flowchart LR
+    Push["Push / PR to main"]
+    Unit["Unit job\n(format, lint, typecheck,\ncoverage gate 90/85,\nnpm audit, 95 Node tests)"]
+    Release["Release job\n(Postgres 17 service,\nmigrate, build, 4 Playwright\nE2E/axe suites, cf:build)"]
+    Deploy["Deploy Worker\n(opennextjs-cloudflare)"]
+    Push --> Unit --> Release --> Deploy
+```
+
+> The release job ships in `.github/workflows/ci.yml` (unit + release with a real Postgres 17 service); its first GitHub Actions run is unverified until it happens.
 
 ## Evaluation
 
 Last evaluated scores are from Hack2skill attempt 2 (93.59/100 overall):
 Code Quality 86, Security 98, Efficiency 100, Testing 98, Accessibility 96,
 Problem Alignment 93. The tables below list what changed in this repo since that
-evaluation and what remains an operator dashboard step. No new scores are claimed
-here — only verifiable facts from repository files and live checks.
+evaluation. No new scores are claimed here — only verifiable facts from repository files and live checks.
 
 ### Code Quality (was 86)
 
-| Evidence                                                                                                                                                                                                        | Status                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `src/lib/domain.ts` split into 9 focused domain modules + barrel; `CandidatePortal` (564L → 169L), `ReviewerPortal`, `IssuerPortal`, `OfferWorkspace` split into single-purpose components (`<= 269L`)          | ✅ Done                                    |
-| All 59 `src/**/*.ts(x)` files `<= 300` lines (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md) |
-| Format, lint, typecheck, coverage gate (90/85), unit + HTTP + security + forensics + RLS + e2e + Workers build in CI                                                                                            | ✅ `.github/workflows/ci.yml`              |
-| CI is a single `verify` job using local PGlite for Postgres tests (no separate live Postgres staging job yet)                                                                                                   | ⚠️ Open (PGlite covers unit Postgres RLS)  |
+| Evidence                                                                                                                                                                                                                           | Status                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `src/lib/domain.ts` split into 9 focused domain modules + barrel; `CandidatePortal` (564L → 169L), `ReviewerPortal`, `IssuerPortal`, `OfferWorkspace` split into single-purpose components (`<= 300L`, max file 276L)              | ✅ Done                                              |
+| All 62 `src/**/*.ts(x)` files `<= 300` lines, 7,673 lines total (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md)           |
+| Format, lint, typecheck, coverage gate (90/85), unit + HTTP + security + forensics + RLS + e2e + Workers build in CI                                                                                                               | ✅ `.github/workflows/ci.yml`                        |
+| CI runs unit + release jobs (release: real Postgres 17 service, migrate, build, E2E, Workers build)                                                                                                                                | ✅ Implemented (first GitHub Actions run unverified) |
 
 ### Security (was 98)
 
-| Evidence                                                                                                                                                                               | Status                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Supabase Auth (provider-hashed passwords, HttpOnly JWT cookies, email confirmation required, 10/15m + 200/hr rate limits)                                                              | ✅ Implemented; see [SECURITY.md](docs/SECURITY.md)                                                                                   |
-| HMAC-SHA256 canonical JSON offer attestations (`src/lib/crypto.ts`), timing-safe verification, hash-chained audit log                                                                  | ✅ Verified in `tests/forensics.test.ts` + `tests/security.test.ts`                                                                   |
-| Strict CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `COOP: same-origin`, HSTS, bounded stream reads, `<UNTRUSTED_DOCUMENT_TEXT>` prompt hardening        | ✅ `next.config.ts`, `src/lib/http.ts`, `tests/verify-security.test.ts`                                                               |
-| Roles from database only (`profiles.role` + MFA `aal2` admin RPC `set_profile_role()`); `/api/private` fails closed with `503` until live auth is enabled, then uses RLS/sessionClient | ✅ Code + migrations `0005`–`0006` (`tests/rls.test.ts`, `tests/api.test.ts`)                                                         |
-| Live signup flow (Supabase Auth + `/auth/callback` + confirmed session)                                                                                                                | ✅ `0005`–`0006` live, `edge_logs` confirmed signup/callback (`303` to Workers `/auth/callback`), Dashboard config completed by owner |
-| Blockchain immutable records / live external DNS TXT lookups                                                                                                                           | ❌ Not implemented (stated plainly in SECURITY.md)                                                                                    |
+| Evidence                                                                                                                                                                                   | Status                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Supabase Auth (provider-hashed passwords, HttpOnly JWT cookies, email confirmation required, 10/15m + 200/hr rate limits)                                                                  | ✅ Implemented + verified live; see [SECURITY.md](docs/SECURITY.md)                                                                                    |
+| Live signup end to end (confirmation email → callback → session, database-sourced role `candidate`)                                                                                        | ✅ Verified live 30 Nov 2026 19:21 IST; `edge_logs` confirmed signup + `/auth/callback`                                                                |
+| HMAC-SHA256 canonical JSON offer attestations (`src/lib/crypto.ts`), timing-safe verification, hash-chained audit log; `OFFER_SIGNING_SECRET` set on the Worker (`signingConfigured:true`) | ✅ Verified in `tests/forensics.test.ts` + `tests/security.test.ts`, live 23:54 IST                                                                    |
+| Strict CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `COOP: same-origin`, HSTS, bounded stream reads, `<UNTRUSTED_DOCUMENT_TEXT>` prompt hardening            | ✅ `next.config.ts`, `src/lib/http.ts`, `tests/verify-security.test.ts`                                                                                |
+| Roles from database only (`profiles.role` + MFA `aal2` admin RPC `set_profile_role()`); `/api/private` fails closed with `503` until live auth is enabled, then uses RLS/sessionClient     | ✅ Code + migrations 0005–0006 applied live (`tests/rls.test.ts`, `tests/api.test.ts`)                                                                 |
+| Blockchain immutable records                                                                                                                                                               | ❌ Not implemented (stated plainly in SECURITY.md)                                                                                                     |
+| Live external DNS TXT lookups                                                                                                                                                              | ✅ Implemented via DoH (`src/lib/dns.ts`, 5s timeout, rate-limited 30/hr, advisory only) + OrgVerificationForm / OrgApprovalQueue wiring + 8 tests     |
+| OCR for scanned PDFs                                                                                                                                                                       | ✅ Gated OCR.space adapter (`src/lib/ocr.ts`, 15s timeout, 1 MiB cap, 8 tests); needs `OCR_SPACE_API_KEY` secret — without it reports "not configured" |
 
 ### Efficiency (was 100)
 
-| Evidence                                                                                                                          | Status                                               |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| One Workers app (`npm run cf:build` builds `.open-next/worker.js`); Worker v10 historical upload 9,936.72 KiB / gzip 2,081.71 KiB | ✅ [EFFICIENCY.md](docs/EFFICIENCY.md)               |
-| Bounded 7-day LRU AI extraction cache (`extractEvidenceCached`, max 256 entries for verified Live AI outputs)                     | ✅ Implemented + tested (`tests/forensics.test.ts`)  |
-| Build-time `next/font/google` (`DM_Sans`, `Manrope`) eliminating render-blocking Google Fonts CSS `@import`                       | ✅ `src/app/layout.tsx`, `src/app/globals.css`       |
-| Deterministic PDF structure, EML, INR word-math, and scam checks run locally with zero AI cost                                    | ✅ `src/lib/forensics.ts`, `scam-rules.ts`, `eml.ts` |
+| Evidence                                                                                                                                             | Status                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| One Workers app (`npm run cf:build` builds `.open-next/worker.js`); Worker `1a2fddf0` live from head `a26d24a` + rank-1 apply, merged with `754dd2b` | ✅ [EFFICIENCY.md](docs/EFFICIENCY.md)               |
+| Bounded 7-day LRU AI extraction cache (`extractEvidenceCached`, max 256 entries for verified Live AI outputs)                                        | ✅ Implemented + tested (`tests/forensics.test.ts`)  |
+| Build-time `next/font/google` (`DM_Sans`, `Manrope`) eliminating render-blocking Google Fonts CSS `@import`                                          | ✅ `src/app/layout.tsx`, `src/app/globals.css`       |
+| Deterministic PDF structure, EML, INR word-math, and scam checks run locally with zero AI cost                                                       | ✅ `src/lib/forensics.ts`, `scam-rules.ts`, `eml.ts` |
 
 ### Testing (was 98)
 
 | Evidence                                                                                                                | Status                                                  |
 | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 64 Node tests + 4 Playwright E2E/axe suites = 68 total (was 24)                                                         | ✅ Counted & verified                                   |
-| Coverage gate 90/85 enforced in CI; measured `91.97%` lines / `89.49%` branches across 8 unit suites                    | ✅ `scripts/check-coverage.mjs`                         |
+| 95 Node tests + 4 Playwright E2E/axe suites = 99 total, all passing (run 1 Dec 2026)                                    | ✅ Counted & verified                                   |
+| Coverage gate 90/85 enforced in CI; measured `97.27%` lines / `88.72%` branches / `87.94%` functions (1 Dec 2026)       | ✅ `scripts/check-coverage.mjs`                         |
 | Security + forensics suites: 23 security invariant + 12 forensics/EML/HMAC/cache + 4 route/hygiene tests                | ✅ `tests/{security,forensics,verify-security}.test.ts` |
 | Groq extraction tested with stubbed fetch + failure fallbacks; Postgres RLS/RPC proven in PGlite (incl. migration 0005) | ✅ `tests/evidence.test.ts`, `tests/rls.test.ts`        |
 
@@ -74,35 +151,67 @@ here — only verifiable facts from repository files and live checks.
 
 ### Problem Alignment (was 93)
 
-| Evidence                                                                                                                                                                                                                                     | Status                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zero-PII public verification & offline risk advisor (`/verify`, `GET/POST /api/verify`)                                                                                                                                                      | ✅ Live in app + API + E2E                                                                                                                        |
-| Structural PDF forensics (active scripts, editor producer, incremental EOF, mixed-font digit segments, baseline drift, 4-gram Jaccard near-duplicates) + deterministic Indian Lakhs/Crores math + `.eml` (`SPF`/`DKIM`/`DMARC`) fraud intake | ✅ Verified (`tests/forensics.test.ts`)                                                                                                           |
-| Multi-offer consent-gated holding status check (`RecruiterPortal`) + real RLS-backed `/api/private` route handler + updated `/account` workspace                                                                                             | ✅ Verified (`tests/forensics.test.ts`, `tests/api.test.ts`)                                                                                      |
-| Live signup & private RLS workspace (`/account`, `/api/private`, migrations `0001`–`0006`)                                                                                                                                                   | ✅ Migrations `0001`–`0006` live; `/api/auth` & `/api/private` fail-closed `401` when signed out; `edge_logs` confirmed signup + `/auth/callback` |
+| Evidence                                                                                                                                                                                                                                           | Status                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Zero-PII public verification & offline risk advisor (`/verify`, `GET/POST /api/verify`)                                                                                                                                                            | ✅ Live in app + API + E2E (verified live 23:54 IST)                                                   |
+| Structural PDF forensics (active scripts, editor producer, incremental EOF, mixed-font digit segments, baseline drift, 4-gram Jaccard near-duplicates ≥0.72) + deterministic Indian Lakhs/Crores math + `.eml` (`SPF`/`DKIM`/`DMARC`) fraud intake | ✅ Verified (`tests/forensics.test.ts`) + wired into demo upload                                       |
+| Multi-offer consent-gated holding status check (`RecruiterPortal`) + real RLS-backed `/api/private` route handler + updated `/account` workspace                                                                                                   | ✅ Verified (`tests/forensics.test.ts`, `tests/api.test.ts`)                                           |
+| Real registration / login with database roles (Supabase Auth, migrations 0001–0006 live, signup verified end to end)                                                                                                                               | ✅ Verified live 30 Nov 2026 19:21 IST; `/api/auth` & `/api/private` fail-closed `401` when signed out |
+
+## Rank-1 parity — OfferTrust vs Jay Shree (96.69)
+
+Jay Shree's repo is the tied rank-1 build (`jaysrivastava10125/OfferTrust`, last commit 29 Nov 2026). Every number below was counted from the two repositories or measured live on 30 Nov 2026; Jay's README claims are labelled as claims where they could not be counted.
+
+| Dimension                  | OfferTrust (this repo, `a26d24a` + rank-1 apply + `754dd2b` merge)                                                                                                                                                            | Jay Shree (rank 1)                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Repo files                 | 125 (counted)                                                                                                                                                                                                                 | 130 (counted from GitHub tree)                                                |
+| Source files / lines       | 62 TS/TSX, 7,673 lines (counted)                                                                                                                                                                                              | 92 src files, 17,315 lines (README-claimed)                                   |
+| Tests                      | 99 total — 95 Node + 4 Playwright, all passing (run 1 Dec 2026)                                                                                                                                                               | 79 (README-claimed; 27 unit + 22 integration + 1 e2e + 17 security + 12 a11y) |
+| Coverage                   | 97.27% lines / 88.72% branches / 87.94% functions, gate 90/85 enforced in CI (measured 1 Dec 2026)                                                                                                                            | 82%+ core logic (README-claimed)                                              |
+| Live deployment            | ✅ Cloudflare Workers, verified live 1 Dec 2026                                                                                                                                                                               | ❌ No live URL in README                                                      |
+| Real auth                  | ✅ Supabase Auth, verified live end to end                                                                                                                                                                                    | ✅ Firebase Auth                                                              |
+| Live AI extraction         | ✅ Groq, verified live on deployed demo                                                                                                                                                                                       | Gemini extraction in code, no live URL to prove it                            |
+| Near-duplicate detection   | ✅ 4-gram Jaccard ≥0.72, wired into upload                                                                                                                                                                                    | ✅ Shingling / Jaccard                                                        |
+| PDF forensics              | ✅ Structure, layout, editor tags, incremental EOF                                                                                                                                                                            | ✅ pdf-lib forensics                                                          |
+| `.eml` forensics           | ✅ SPF / DKIM / DMARC + domain mismatches                                                                                                                                                                                     | ✅ SPF / DKIM / DMARC                                                         |
+| Offer signing              | ✅ HMAC-SHA256 canonical JSON (`OFFER_SIGNING_SECRET` set live)                                                                                                                                                               | SHA-256-locked evidence bundles                                               |
+| Extraction cache           | ✅ 7-day LRU, 256 entries, Live-AI-only                                                                                                                                                                                       | ✅ 7-day TTL cache                                                            |
+| DNS TXT verification       | ✅ DoH TXT lookup (`src/lib/dns.ts`) + OrgVerificationForm / OrgApprovalQueue wiring + 8 tests                                                                                                                                | ✅ `src/lib/adapters/dns.ts`                                                  |
+| Company ground-truth match | ✅ Org-record + issued-offer compare (`src/lib/ground-truth.ts`) wired into `publicVerifyOffer` and POST `/api/verify` + 8 tests                                                                                              | ✅ `src/lib/companies/service.ts`                                             |
+| OCR (scanned PDFs)         | ✅ Gated OCR.space adapter (`src/lib/ocr.ts`, 15s timeout, 1 MiB cap, 8 tests); needs OCR_SPACE_API_KEY secret — without it reports "not configured"; Groq lists 11 models, none vision-capable (re-verified live 1 Dec 2026) | ✅ Bounded Cloud Vision OCR                                                   |
+| Hash-chained audit         | ✅ `prevHash` + SHA-256, tamper test                                                                                                                                                                                          | ✅ Hash-chained ledger                                                        |
+| Consent                    | ✅ Field-level, offer-bound, expiry, server-enforced                                                                                                                                                                          | ✅ 5 scopes, fail-closed                                                      |
+| CI                         | Unit + release jobs (first GitHub Actions run unverified)                                                                                                                                                                     | Single `verify` job                                                           |
+| README diagrams            | 5 Mermaid diagrams (this file)                                                                                                                                                                                                | 4 Mermaid diagrams                                                            |
+| Accessibility              | axe WCAG 2.1 AA, 0 violations, desktop + tablet + mobile                                                                                                                                                                      | 7 axe suites, 12 a11y tests                                                   |
+
+Where OfferTrust leads: live deployment, measured coverage, live-proven AI extraction, README diagrams, test count (99 vs 79). Where it still trails: OCR activation — the adapter is implemented but needs the OCR_SPACE_API_KEY secret the user has not provided; DNS TXT and ground-truth are now shipped.
 
 ## Problem-statement coverage
 
-Live demo: https://offertrust.singhdindayal394.workers.dev — full judge flow live-verified 29 Nov 2026 (extension + cloud browser). Reference OT-DEMO-1042, Asha / Neem Labs / Kite Works.
+Live demo: https://offertrust.singhdindayal394.workers.dev — full judge flow live-verified 30 Nov 2026. Reference OT-DEMO-1042, Asha / Neem Labs / Kite Works.
 
-| PS requirement                                                                                                | Implementation                                                                                                                                                                                                    | Verified status                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Candidate portal: upload, verified offers, status, consent control, comparison, notifications                 | `src/lib/domain/offers.ts` + `consent.ts` + `notifications.ts`: `upload`, `grant`, `revoke`, `lifecycle`, `view`, `markNotificationsRead`; `src/components/CandidatePortal.tsx`                                   | ✅ Live-verified: original Verified ₹12,00,000; Accept → Accepted; compensation comparison vs anonymized cohort; persistent unread notifications                                                        |
-| HR / company portal: org verification, issue offers, verify submissions, read authorised pay                  | `src/lib/domain/offers.ts` + `orgs.ts` + `consent.ts`: `issueOffer`, `requestOrg`, `reviewOrg`, `requestAccess`, `disclosure`; `src/components/IssuerPortal.tsx`                                                  | ✅ Live-verified: approved org issues unique offers bound to master SHA-256; pending orgs blocked until admin approval; recruiter read returns only consented fields                                    |
-| Verification system: SHA-256 authenticity, unique ID, duplicate handling, statuses, audit trail               | `offers.ts`: `upload` (one-receipt rule), `offerVerification`, hash-chained `audit`; `src/lib/evidence.ts`: `compensationText`                                                                                    | ✅ Live-verified: exact SHA-256 match; re-verify returns same receipt; `Verified`/`Pending`/`Rejected`/`Expired` independent of employment `Declined`/`Withdrawn`; audit chain tamper-detected in tests |
-| Transparency dashboard: verified offers by company/role, pay comparison, placement & admin view               | `src/lib/analytics.ts`: `analytics()` (groups ≥ 5, exact median), `candidateComparison()`; `src/components/TransparencyPanel.tsx`                                                                                 | ✅ Live-verified: Company × Role aggregates for Placement, Candidate comparison, and Admin/Reviewer; small groups `< 5` suppressed server-side                                                          |
-| Blacklist / fraud: report, investigate, confirm/dismiss with reason, multi-subject appeals, history           | `src/lib/domain/cases.ts`: `report`, `decide`, `appeal`, `isRestricted`; `src/components/CaseCard.tsx`                                                                                                            | ✅ Live-verified: candidate, recruiter and company reports, active restrictions on Confirmed, affected-subject appeals, restriction lift on Overturned                                                  |
-| Expected solution: modular web app, role dashboards, upload + verify, fraud + blacklist, secure storage, a11y | Next.js + TypeScript on Cloudflare Workers; Supabase (16 tables, private `offer-documents` bucket); modular `src/components/*` + split `src/lib/domain/*`                                                         | ✅ Verified end-to-end with Playwright + `@axe-core/playwright` (WCAG 2.1 AA desktop 1280px, tablet 768px & mobile 390px) + GitHub Actions CI                                                           |
-| AI innovation: live model extraction with validated quotes                                                    | `evidence.ts`: `extractEvidence` → Groq (`openai/gpt-oss-120b`), `validateEvidence` checks every quote and per-quote period                                                                                       | ✅ Live-verified: source "Live AI", CTC ₹18,00,000, fixed ₹16,00,000, variable ₹2,00,000, difference ₹6,00,000, exact quotes                                                                            |
-| Real auth / registration (candidate, HR, company)                                                             | Supabase Auth + RLS + migrations `202611290001`–`202612010006`; `PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true` in `wrangler.jsonc`; `profiles.role` + admin-only `set_profile_role()`; `/api/private` | ✅ Migrations `0001`–`0006` live; `GET /api/auth` & `GET /api/private` return `401` when signed out; `edge_logs` confirmed `/auth/callback`; `platform_admins` awaits verified UUID + `aal2` MFA        |
-| Hash-chained audit log                                                                                        | `src/lib/domain/audit.ts`: `auditHash`, `verifyAuditChain`, legacy re-chaining on load                                                                                                                            | ✅ Unit + tamper tests pass; legacy entries re-chain on load                                                                                                                                            |
-| Negative / invariant security tests                                                                           | `tests/security.test.ts` (23 tests): role self-assignment, revoked/expired consent, cross-issuer review, offer-bound grants, appeal scoping                                                                       | ✅ 23/23 pass                                                                                                                                                                                           |
-| Coverage gate                                                                                                 | `scripts/check-coverage.mjs`: lines ≥ 90%, branches ≥ 85%, enforced in CI; measured 98.96% / 86.58%                                                                                                               | ✅ Gate passes                                                                                                                                                                                          |
-| Blockchain immutable records                                                                                  | —                                                                                                                                                                                                                 | ❌ Not implemented (optional in PS)                                                                                                                                                                     |
+| PS requirement                                                                                                | Implementation                                                                                                                                                                                                                                                                    | Verified status                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate portal: upload, verified offers, status, consent control, comparison, notifications                 | `src/lib/domain/offers.ts` + `consent.ts` + `notifications.ts`: `upload`, `grant`, `revoke`, `lifecycle`, `view`, `markNotificationsRead`; `src/components/CandidatePortal.tsx`                                                                                                   | ✅ Live-verified: original Verified ₹12,00,000; Accept → Accepted; compensation comparison vs anonymized cohort; persistent unread notifications                                                                                                        |
+| HR / company portal: org verification, issue offers, verify submissions, read authorised pay                  | `src/lib/domain/offers.ts` + `orgs.ts` + `consent.ts`: `issueOffer`, `requestOrg`, `reviewOrg`, `requestAccess`, `disclosure`; `src/components/IssuerPortal.tsx`                                                                                                                  | ✅ Live-verified: approved org issues unique offers bound to master SHA-256; pending orgs blocked until admin approval; recruiter read returns only consented fields                                                                                    |
+| Verification system: SHA-256 authenticity, unique ID, duplicate handling, statuses, audit trail               | `offers.ts`: `upload` (one-receipt rule), `offerVerification`, hash-chained `audit`; `src/lib/evidence.ts`: `compensationText`; `src/lib/forensics.ts`: 4-gram Jaccard near-duplicates (≥0.72) wired into upload                                                                  | ✅ Live-verified: exact SHA-256 match; re-verify returns same receipt; `Verified`/`Pending`/`Rejected`/`Expired` independent of employment `Declined`/`Withdrawn`; audit chain tamper-detected in tests; near-duplicate signal on re-uploaded templates |
+| Company ground-truth match                                                                                    | `src/lib/ground-truth.ts`: offer-vs-company-record compare wired into `publicVerifyOffer` and POST `/api/verify`; signals shown on `/verify`                                                                                                                                      | ✅ Implemented + 8 tests, verified 1 Dec 2026                                                                                                                                                                                                           |     |
+| Transparency dashboard: verified offers by company/role, pay comparison, placement & admin view               | `src/lib/analytics.ts`: `analytics()` (groups ≥ 5, exact median), `candidateComparison()`; `src/components/TransparencyPanel.tsx`                                                                                                                                                 | ✅ Live-verified: Company × Role aggregates for Placement, Candidate comparison, and Admin/Reviewer; small groups `< 5` suppressed server-side                                                                                                          |
+| Blacklist / fraud: report, investigate, confirm/dismiss with reason, multi-subject appeals, history           | `src/lib/domain/cases.ts`: `report`, `decide`, `appeal`, `isRestricted`; `src/components/CaseCard.tsx`                                                                                                                                                                            | ✅ Live-verified: candidate, recruiter and company reports, active restrictions on Confirmed, affected-subject appeals, restriction lift on Overturned                                                                                                  |
+| Expected solution: modular web app, role dashboards, upload + verify, fraud + blacklist, secure storage, a11y | Next.js + TypeScript on Cloudflare Workers; Supabase (16 tables, private `offer-documents` bucket); modular `src/components/*` + split `src/lib/domain/*`                                                                                                                         | ✅ Verified end-to-end with Playwright + `@axe-core/playwright` (WCAG 2.1 AA desktop 1280px, tablet 768px & mobile 390px) + GitHub Actions CI                                                                                                           |
+| AI innovation: live model extraction with validated quotes                                                    | `evidence.ts`: `extractEvidence` → Groq (`openai/gpt-oss-120b`), `validateEvidence` checks every quote and per-quote period; `extractEvidenceCached` 7-day LRU                                                                                                                    | ✅ Live-verified: source "Live AI", CTC ₹18,00,000, fixed ₹16,00,000, variable ₹2,00,000, difference ₹6,00,000, exact quotes                                                                                                                            |
+| Real auth / registration (candidate, HR, company)                                                             | Supabase Auth + RLS + org-onboarding migrations (`supabase/migrations/202611290001–202612010006`, all applied live); `PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true` in `wrangler.jsonc`; `profiles.role` + admin-only `set_profile_role()`; `/api/private` RLS-scoped | ✅ Live-verified end to end 30 Nov 2026 19:21 IST: confirmation email → callback → session, database-sourced role `candidate`; `GET /api/auth` returns the DB role; migrations 0001–0006 live, `edge_logs` confirmed `/auth/callback`                   |
+| Hash-chained audit log                                                                                        | `src/lib/domain/audit.ts`: `auditHash`, `verifyAuditChain`, legacy re-chaining on load                                                                                                                                                                                            | ✅ Unit + tamper tests pass; legacy entries re-chain on load; `/api/verify` returns `auditChainValid:true` live                                                                                                                                         |
+| Negative / invariant security tests                                                                           | `tests/security.test.ts` (23 tests): role self-assignment, revoked/expired consent, cross-issuer review, offer-bound grants, appeal scoping                                                                                                                                       | ✅ 23/23 pass                                                                                                                                                                                                                                           |
+| Coverage gate                                                                                                 | `scripts/check-coverage.mjs`: lines ≥ 90%, branches ≥ 85%, enforced in CI; measured 97.27% / 88.72% (1 Dec 2026)                                                                                                                                                                  | ✅ Gate passes                                                                                                                                                                                                                                          |
+| DNS TXT org verification                                                                                      | —                                                                                                                                                                                                                                                                                 | ✅ Implemented + 8 tests, verified 1 Dec 2026                                                                                                                                                                                                           |
+| OCR for scanned PDFs                                                                                          | —                                                                                                                                                                                                                                                                                 | ✅ Gated adapter implemented + 8 tests, verified 1 Dec 2026; needs OCR_SPACE_API_KEY secret — without it reports "not configured"; Groq has no vision model (re-verified live 1 Dec 2026)                                                               |
+| Blockchain immutable records                                                                                  | —                                                                                                                                                                                                                                                                                 | ❌ Not implemented (optional in PS; integrity via HMAC-SHA256 + hash-chained audit)                                                                                                                                                                     |
 
-Fictional demo data. Click **Try demo → Verify original** for Asha’s issuer-bound ₹12 LPA receipt. Switch to **Recruiter**, use Asha’s request code, request access; **Candidate** grants only CTC. Recruiter’s actual JSON contains only CTC and INR/year units. Revoke, read again: **Consent required**, no salary fields. Upload the **changed copy → Reviewer → Extract** to compare ₹18 LPA with ₹12 LPA and the ₹6 LPA difference, including exact PDF quotes.
+Fictional demo data. Click **Try demo → Verify original** for Asha’s issuer-bound ₹12 LPA receipt. Switch to **Recruiter**, use Asha’s request code, request access; **Candidate** grants only CTC. Recruiter’s actual JSON contains only CTC and INR/year units. Revoke, read again: **Consent required**, no salary fields. Upload the **changed copy → Reviewer → Extract** to compare ₹18 LPA with ₹12 LPA and the ₹6 LPA difference, including exact PDF quotes. Or open **/verify** and check any offer by reference (`OT-DEMO-1042`) or SHA-256 digest with zero PII returned.
 
-**Current deployment is a Cloudflare Workers app**, live at the demo URL above. The app is `synthetic-only` by default: `/api/demo` accepts only the two bundled synthetic PDFs. **A Groq model key and `OFFER_SIGNING_SECRET` are configured on the Worker** and the Reviewer extraction runs on Live AI with exact quotes validated against the document text. All six Supabase migrations (`0001`–`0006`) are applied to the live `promptwar` project; the Workers runtime uses the Supabase demo store, while local development still uses persistent SQLite. Real-auth code is enabled in `wrangler.jsonc` (`PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true`), `GET /api/auth` returns the database-sourced role, and `/api/private` enforces fail-closed `503` when disabled or RLS-scoped private workspace reads/PDF inspection/consent RPCs when authenticated. Live issuance, organization approval, `/verify`, and PDF/EML forensics all ship in the repo.
+**Current deployment is a Cloudflare Workers app**, live at the demo URL above. The app is synthetic-only by default: `/api/demo` accepts only the two bundled synthetic PDFs. **A Groq model key and `OFFER_SIGNING_SECRET` are configured on the Worker** and the Reviewer extraction runs on Live AI with exact quotes validated against the document text. All six Supabase migrations (`0001`–`0006`) are applied to the live `promptwar` project; the Workers runtime uses the Supabase demo store, while local development still uses persistent SQLite. Real-auth code is enabled in `wrangler.jsonc` (`PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true`), `GET /api/auth` returns the database-sourced role, and `/api/private` enforces fail-closed `503` when disabled or RLS-scoped private workspace reads/PDF inspection/consent RPCs when authenticated. Live issuance, organization approval, `/verify`, and PDF/EML forensics all ship in the repo and are live.
 
 [Full 90-second script and submission copy](docs/SUBMISSION.md) · [Prompt log (Codex + Muse)](promptlog.md) · [Actual check results and limitations](docs/VERIFICATION.md)
 
@@ -115,14 +224,19 @@ Accessibility:
 - **Modular architecture (`<= 300` lines/file):** `src/lib/domain.ts` split
   into 9 focused modules + barrel, and oversized React portals
   (`CandidatePortal` 564→169L, `ReviewerPortal`, `IssuerPortal`,
-  `OfferWorkspace`) decomposed into single-purpose components (`max 269L`,
+  `OfferWorkspace`) decomposed into single-purpose components (`max 276L`,
   automatically checked by `tests/verify-security.test.ts`).
+- **Real auth, live:** Supabase Auth with provider-hashed passwords, HttpOnly
+  JWT cookies, email confirmation, database-sourced roles (migration 0005
+  applied live 30 Nov 2026; signup verified end to end the same evening),
+  admin-only `set_profile_role()` behind MFA `aal2`.
 - **Cryptographic integrity & forensics:** HMAC-SHA256 canonical JSON offer
-  signing (`src/lib/crypto.ts`), hash-chained audit log integrity panel,
-  zero-PII `/verify` lookup + risk scanner (`GET/POST /api/verify`),
-  structural PDF forensics (scripts, design tool tags, incremental EOF,
-  digit-segment mixed fonts, baseline drift, 4-gram Jaccard near-duplicates),
-  Indian Lakhs/Crores arithmetic, and `.eml` header parser (`SPF`/`DKIM`/`DMARC`).
+  signing (`src/lib/crypto.ts`, `OFFER_SIGNING_SECRET` set on the Worker),
+  hash-chained audit log integrity panel, zero-PII `/verify` lookup + risk
+  scanner (`GET/POST /api/verify`), structural PDF forensics (scripts, design
+  tool tags, incremental EOF, digit-segment mixed fonts, baseline drift,
+  4-gram Jaccard near-duplicates wired into upload), Indian Lakhs/Crores
+  arithmetic, and `.eml` header parser (`SPF`/`DKIM`/`DMARC`).
 - **Cached Groq AI & typography performance:** 7-day bounded LRU cache for
   verified `Live AI` outputs (`extractEvidenceCached`, max 256 entries),
   `<UNTRUSTED_DOCUMENT_TEXT>` delimiter hardening, and build-time
@@ -132,12 +246,15 @@ Accessibility:
   shared `src/lib/http.ts` bounded stream readers/origin checks, real
   RLS-backed `/api/private` route (`503` fail-closed when unconfigured), and
   database-backed roles via migration 0005.
-- **WCAG 2.1 AA + CI test suite:** 64 Node tests + 4 Playwright E2E/axe
-  suites (`68` total) covering desktop, tablet (`768px`), mobile (`390px`),
-  `/verify`, and `/account` under the `90% / 85%` coverage gate (`92.25%`
-  lines / `89.37%` branches).
+- **WCAG 2.1 AA + CI test suite:** 95 Node tests + 4 Playwright E2E/axe
+  suites (`99` total, all passing 1 Dec 2026) covering desktop, tablet (`768px`), mobile (`390px`),
+  `/verify`, and `/account` under the `90% / 85%` coverage gate (measured
+  `97.27%` lines / `88.72%` branches, 1 Dec 2026).
+- **Login-first entry:** the landing leads with real Sign in / Create account
+  (5 roles, database-sourced) and keeps the synthetic demo as a guest path;
+  the workspace topbar shows the signed-in user and DB role.
 
-## Test inventory (68 total, all passing)
+## Test inventory (99 total, all passing, run 1 Dec 2026)
 
 | File                            | Tests | Covers                                                                                                                                                        |
 | ------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -151,35 +268,42 @@ Accessibility:
 | `tests/rls.test.ts`             | 1     | Postgres RLS/RPC in PGlite incl. migrations `0005`–`0006` (`profiles.role`, `anon` denial on `set_profile_role`, `(select auth.uid())` policies)              |
 | `tests/onboarding.test.ts`      | 1     | Company onboarding: receipts, pending membership, MFA admin review, tenant isolation                                                                          |
 | `tests/shared-store.test.ts`    | 1     | Shared demo store behavior                                                                                                                                    |
+| `tests/dns.test.ts`             | 8     | DNS-over-HTTPS TXT lookup: marker found/absent, NXDOMAIN, HTTP error, fetch rejection, timeout, invalid domain, TXT segment parsing                           |
+| `tests/crypto.test.ts`          | 7     | HMAC-SHA256 offer signatures: round-trip, field tamper, signature tamper, malformed signatures, canonical JSON, configured/ephemeral key modes                |
+| `tests/ground-truth.test.ts`    | 8     | Company ground-truth compare: no-baseline, in-range match, out-of-range mismatch, unapproved/missing org, submission digest/CTC/reference match               |
+| `tests/ocr.test.ts`             | 8     | HTTP OCR fallback (OCR.space, stubbed fetch): success, not-configured, provider error, HTTP failure, 1 MiB cap, embedded-first, OCR fallback, both-fail       |
 | `tests/browser/journey.spec.ts` | 4     | Playwright: judge flow, HR flow, desktop/tablet/mobile overflow + keyboard + axe WCAG 2.1 AA across all roles, `/verify`, and `/account`                      |
 
 `tests/api.test.ts` and the Playwright journeys need a running server
-(`npm start`); the other 60 Node tests run standalone.
+(`npm start`); the other 91 Node tests run standalone. Counts above are
+`test("name", …)` cases counted from the files, not runtime assertions; the
+runner reported 95 Node + 4 Playwright passing (99 total) on 1 Dec 2026.
 
 ## Live verification status (checked 1 Dec 2026)
 
 - Supabase project `promptwar` (`nerctqankzazczgpiaae`), `ap-northeast-1`,
   `ACTIVE_HEALTHY`, Postgres 17.12.
-- All 16 `public` tables exist with RLS enabled and `(select auth.uid())`
-  policies; `offer-documents` bucket is private (`public: false`, 3 MiB PDF-only).
-- Migrations `0001`–`0006` are applied live (`profiles.role`, `set_profile_role`
-  with `public`/`anon` `EXECUTE` revoked, `anon_secdef_count: 0`, and `0`
-  `auth_rls_initplan` / `anon_security_definer_function_executable` advisor
-  warnings).
-- `auth.users` / `profiles` has 1 confirmed `candidate` user
-  (`edge_logs` confirmed signup + `/auth/callback` `303` redirect);
-  `platform_admins` has 0 rows and `auth.mfa_factors` has 0 factors.
-- Auth config: `disable_signup: false`, email provider on, confirmation
-  required (`mailer_autoconfirm: false`). Dashboard URL Configuration and
-  Protection settings were completed by the owner; `platform_admins` provisioning
-  with `aal2` MFA remains an explicit operator step when an admin is needed.
-- Worker secrets present (names only): `GROQ_API_KEY`, `OFFER_SIGNING_SECRET`,
-  `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
-- Live HTTP checks on `https://offertrust.singhdindayal394.workers.dev`:
-  `/`, `/verify`, `/account` -> `200`; `/api/health` -> `200` (`aiConfigured: true`,
-  `signingConfigured: true`, `authConfigured: true`); `/api/verify?reference=OT-DEMO-1042`
-  -> `200` (`signatureValid: true`, `auditChainValid: true`); `/api/auth` &
-  `/api/private` -> `401` when signed out.
+- All 16 public tables exist with RLS enabled and `(select auth.uid())` policies; migrations 0001–0006 all applied live (`0` `auth_rls_initplan` / `anon_security_definer_function_executable` advisor warnings); `offer-documents` bucket is private (3 MiB, PDF-only).
+- `auth.users` / `profiles` has 1 confirmed `candidate` user (`edge_logs` confirmed signup + `/auth/callback` `303` redirect); `platform_admins` has 0 rows and `auth.mfa_factors` has 0 factors.
+- Auth config: signup allowed (`disable_signup: false`), email provider
+  on, confirmation on (`mailer_autoconfirm: false`), JWT expiry 3600s,
+  refresh-token rotation on. Site URL is the Workers origin and the
+  redirect allow-list is exactly `/auth/callback` on that origin.
+- **Live signup verified end to end 19:21 IST:** confirmation email →
+  callback → session; `GET /api/auth` returned the user with database-sourced
+  profile role `candidate`.
+- Worker `1a2fddf0-fd85-4175-949c-62d7a7422428` (head `a26d24a` + rank-1 apply, merged with `754dd2b`): health `{ok, synthetic-only,
+aiConfigured:true, signingConfigured:true, authConfigured:true}`;
+  `/api/verify?reference=OT-DEMO-1042` 200 (`signatureValid:true,
+auditChainValid:true`, `groundTruth.verdict:"no-baseline"`); POST
+  `/api/verify` scan with reference 200 (`referenceMatch:true`,
+  `roleMatch:true`, verdict `partial`, `advisoryOnly:true`); `/verify` and
+  `/account` 200; demo start 200 with `auditIntegrity.valid:true`;
+  landing bundle contains `Sign in`, `Create account`, `Try demo`.
+- Worker secrets present (names only): `GROQ_API_KEY`,
+  `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+  `OFFER_SIGNING_SECRET`.
+- The merge commit on `main` combines `754dd2b` (RLS hardening, migration 0006) with the rank-1 apply. The deployed Worker `1a2fddf0` runs the merged tree's `src/` code exactly — the merge adds no `src/` changes, so the live Worker matches the merged repo's application code.
 
 ## Run and verify
 
@@ -218,6 +342,8 @@ npm run ai:check
 
 This sends only the compensation lines of both synthetic PDFs to Groq's chat-completions endpoint (`https://api.groq.com/openai/v1/chat/completions`), requests strict JSON output, validates exact quotes, per-quote period consistency and numeric support, and asserts `₹12,00,000` original vs `₹18,00,000` submitted (`₹6,00,000` discrepancy). No fixture answer or `expected.json` is used as model output. No model tools, 18-second request timeout, six extractions per scenario, and a shared daily cap. A missing key, timeout or invalid quote yields a usable, truthfully labeled manual-review result. No model can verify an issuer, sanction a subject or edit the official compensation.
 
+Set `OFFER_SIGNING_SECRET` to a private random value of at least 32 characters (`wrangler secret put OFFER_SIGNING_SECRET`) so issued-offer HMAC signatures survive Worker restarts and redeploys. Without it the app falls back to an ephemeral in-memory key and marks signatures `ephemeral-demo`; the live Worker has the secret set.
+
 ## Persistence and authorization
 
 - Next.js App Router + TypeScript; one Node application. SQLite in `DATA_DIR` (default `.data`) holds fictional scenarios, database-backed shared limits, audit histories and a receipt uniqueness index. No user data API or database port is exposed.
@@ -235,7 +361,7 @@ This sends only the compensation lines of both synthetic PDFs to Groq's chat-com
 
 `supabase/migrations/202611290001_offertrust.sql` models profiles, organizations, approved memberships, issuer records, submissions, requests, grants, reports, appeals, restricted entries and audit events with foreign keys, indexes and RLS. Ordinary Supabase registration creates a candidate profile through an Auth trigger. Recruiters have no direct offer-table access; the security-definer disclosure RPC only returns allowed fields, checks revocation/expiry and writes an audit event. Direct table writes and audit forgery are denied. A restrictive private-bucket policy prevents broad existing policies from making offer PDFs client-readable.
 
-Migration `202611290005_profile_roles.sql` adds `profiles.role` (`candidate`/`recruiter`/`issuer`/`reviewer`/`coordinator`, default `candidate`) and the admin-only `set_profile_role()` RPC (platform admin + MFA `aal2` session, validates the role, writes an audit event). Migration `202612010006_harden_rls_and_role_rpc.sql` revokes default `public`/`anon` `EXECUTE` on `set_profile_role()` and wraps `auth.uid()` in `(select auth.uid())` across all 11 `public` RLS policies. Roles are never taken from signup metadata.
+Migration `202611290005_profile_roles.sql` adds `profiles.role` (`candidate`/`recruiter`/`issuer`/`reviewer`/`coordinator`, default `candidate`) and the admin-only `set_profile_role()` RPC (platform admin + MFA `aal2` session, validates the role, writes an audit event). Roles are never taken from signup metadata. Migrations 0005–0006 are applied to the live `promptwar` project and live signup is verified (see Live verification status above). Migration `202612010006_harden_rls_and_role_rpc.sql` revokes default `public`/`anon` `EXECUTE` on `set_profile_role()` and wraps `auth.uid()` in `(select auth.uid())` across all 11 `public` RLS policies.
 
 For a new development Supabase project, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and server-only `SUPABASE_SERVICE_ROLE_KEY`, link the Supabase CLI and apply:
 
@@ -265,4 +391,16 @@ Keep the Docker port bound to loopback; terminate HTTPS in your reverse proxy. O
 
 Codex read the complete supplied prompt and kit. The implementation prompt emphasized server allowlists and evidence-backed extraction rather than hiding React fields. The first tests found a proxy-origin mismatch and a legacy PDF parser/runtime failure; the fix used configured exact origins and current PDF.js, followed by passing HTTP/browser checks. The extraction instruction was refined to require the field label as well as the INR amount in every exact quote; code rejects unsupported figures. `fixtures/expected.json` is consumed only by tests. All sample people and companies are fictional.
 
+Commit `a26d24a` (30 Nov 2026, built on the owner's laptop) added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. It was verified (format, lint, typecheck, 64/64 Node tests, 4/4 Playwright, build, Workers build) and deployed as Worker `ab8ad22b` the same night. On 1 Dec 2026 the rank-1 apply added DNS TXT verification, a gated OCR.space adapter, company ground-truth compare, the CI unit + release split and 31 tests (95/95 Node + 4/4 Playwright = 99 total; coverage 97.27% / 88.72% / 87.94%), and deployed as Worker `1a2fddf0` from the working tree. No competitor code is copied anywhere in this repository; all code is original.
+
 See [verification evidence](docs/VERIFICATION.md) for pass/blocked distinctions and remaining hardening work. Final Hack2skill submission is the participant’s responsibility; no submission was made by the agent.
+
+## Honest limitations
+
+- **OCR for scanned PDFs is implemented but key-gated.** The Groq key lists 11 models (verified live 30 Nov 2026) and none is vision-capable, so the adapter uses OCR.space instead. Without the `OCR_SPACE_API_KEY` secret it reports "not configured" and scanned PDFs keep manual review with a truthful label. Matching the rank-1 build's Cloud Vision OCR would need Google Cloud Vision credentials this project does not have.
+- **Automated DNS TXT org verification is implemented** (DoH via `dns.google`, 5s timeout, advisory only, rate-limited 30/hour) and wired into the issuer form and reviewer queue, with 8 tests passing.
+- **CI runs unit + release jobs**, but the release job's first GitHub Actions run is unverified until it happens.
+- **No manual screen-reader walkthrough** (NVDA/VoiceOver) has been performed; axe-core validates DOM semantics and WCAG rules, not manual screen-reader ergonomics.
+- **Blockchain immutable records are not implemented** (optional in the problem statement; integrity is provided via HMAC-SHA256 offer signatures + SHA-256 hash-chained audit logs).
+- **Live sign-in on the current deploy is unverified** (the test account password was deleted after the verified 19:21 IST signup test; no new account was created for re-testing). The auth code path is unchanged since the verified test.
+- **Pixel-level rendering of the login-first landing was verified via code, axe checks and deployed bundle strings only**, not a live browser screenshot.

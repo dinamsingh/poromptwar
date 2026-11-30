@@ -18,6 +18,7 @@ type VerifyResponse = {
   signatureValid?: boolean;
   auditChainValid?: boolean;
   auditHeadHash?: string;
+  groundTruth?: { verdict: string; signals: string[] } | null;
   error?: string;
 };
 
@@ -29,6 +30,7 @@ type ScanResponse = {
     wordsMatch: boolean | null;
   };
   signals?: { code: string; severity: string; message: string }[];
+  groundTruth?: { verdict: string; signals: string[] } | null;
   error?: string;
 };
 
@@ -39,6 +41,7 @@ export default function VerifyPage() {
   const [scanText, setScanText] = useState("");
   const [senderEmail, setSenderEmail] = useState("");
   const [ctc, setCtc] = useState("");
+  const [scanReference, setScanReference] = useState("");
   const [scanResult, setScanResult] = useState<ScanResponse | null>(null);
 
   async function runLookup() {
@@ -66,6 +69,7 @@ export default function VerifyPage() {
           text: scanText,
           ...(senderEmail.trim() ? { senderEmail: senderEmail.trim() } : {}),
           ...(Number.isInteger(num) && num > 0 ? { ctc: num } : {}),
+          ...(scanReference.trim() ? { reference: scanReference.trim() } : {}),
         }),
       });
       setScanResult(await r.json());
@@ -148,6 +152,19 @@ export default function VerifyPage() {
                     {lookup.auditChainValid ? "Verified" : "Unverified"}
                   </span>
                 </div>
+                {lookup.groundTruth && (
+                  <div>
+                    <p>
+                      <strong>Company ground-truth:</strong>{" "}
+                      {lookup.groundTruth.verdict}
+                    </p>
+                    <ul className="forensic-list">
+                      {lookup.groundTruth.signals.map((sig, i) => (
+                        <li key={i}>{sig}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -200,6 +217,17 @@ export default function VerifyPage() {
                 placeholder="1200000"
               />
             </div>
+            <div>
+              <label htmlFor="scan-reference">
+                Offer reference (optional, for company ground-truth)
+              </label>
+              <input
+                id="scan-reference"
+                value={scanReference}
+                onChange={(e) => setScanReference(e.target.value)}
+                placeholder="OT-DEMO-1042"
+              />
+            </div>
           </div>
           <div className="actions btn-gap">
             <button
@@ -226,6 +254,19 @@ export default function VerifyPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {scanResult.groundTruth && (
+              <div>
+                <p>
+                  <strong>Company ground-truth:</strong>{" "}
+                  {scanResult.groundTruth.verdict}
+                </p>
+                <ul className="forensic-list">
+                  {scanResult.groundTruth.signals.map((sig, i) => (
+                    <li key={i}>{sig}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}

@@ -277,7 +277,9 @@ test("public /verify and /account routes pass WCAG 2.1 AA axe-core and functiona
   await page.goto("/verify");
   await expectZeroAxeViolations(page, "Public verify [desktop]");
   await page.getByRole("button", { name: "Verify offer record" }).click();
-  await expect(page.getByText("Neem Labs")).toBeVisible();
+  await expect(
+    page.getByText("Neem Labs · Software Engineer · Lifecycle: Offered"),
+  ).toBeVisible();
   await expect(page.getByText("Signature Valid")).toBeVisible();
 
   await page

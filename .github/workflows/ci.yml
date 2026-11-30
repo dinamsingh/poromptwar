@@ -7,7 +7,7 @@ on:
     branches: [main, master]
 
 jobs:
-  verify:
+  unit:
     runs-on: ubuntu-latest
     env:
       APP_ORIGIN: http://localhost:3000
@@ -39,6 +39,58 @@ jobs:
 
       - name: Dependency vulnerability audit
         run: npm audit --omit=dev --audit-level=high
+
+  release:
+    runs-on: ubuntu-latest
+    needs: unit
+    env:
+      APP_ORIGIN: http://localhost:3000
+      DEMO_STORE_BACKEND: sqlite
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/offertrust
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: offertrust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Migrations reference Supabase-managed auth./storage schemas, so the
+      # release job creates minimal stubs first (scripts/ci-postgres-stub.sql).
+      # The stubs are CI scaffolding only; real Auth/Storage behavior is
+      # proven against live Supabase (see README "Live verification status").
+      - name: Apply migrations to real Postgres 17
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci-postgres-stub.sql
+          for f in supabase/migrations/*.sql; do
+            echo "Applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Smoke-check migrated schema
+        run: |
+          COUNT=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
+          echo "public tables: $COUNT"
+          test "$COUNT" -ge 12
 
       - name: Build production app
         run: npm run build

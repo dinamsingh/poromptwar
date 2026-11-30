@@ -71,6 +71,24 @@ names the code or test that proves it.
   near-duplicate templates, Indian Lakhs/Crores CTC sum mismatches, fee/urgency
   scam patterns, and RFC-5322 `.eml` `SPF`/`DKIM`/`DMARC` + domain-mismatch
   anomalies. Forensic flags remain strictly advisory.
+- **DNS TXT organization verification (`src/lib/dns.ts`):** Cloudflare
+  Workers have no `node:dns`, so the check uses DNS-over-HTTPS
+  (`dns.google`, 5s timeout) for the `offertrust-verification` TXT marker.
+  Rate-limited to 30 checks/hour per visitor, runnable from the issuer
+  `OrgVerificationForm` and the reviewer `OrgApprovalQueue`. The result is
+  advisory only — a missing or failed lookup never blocks a human approval.
+- **Gated OCR for scanned PDFs (`src/lib/ocr.ts`):** OCR.space adapter
+  (15s timeout, 1 MiB input cap, engine 2) that runs only when embedded
+  text extraction finds nothing. Without the `OCR_SPACE_API_KEY` Worker
+  secret it reports "not configured" and scanned documents keep the
+  truthful manual-review label. Document bytes leave the app for OCR only
+  in that fallback path, never on every upload.
+- **Company ground-truth compare (`src/lib/ground-truth.ts`):** An issued
+  offer is compared against its org record plus the org's earlier issued
+  offers (role match + CTC range); a submission is compared field-by-field
+  against the issued record for its reference. With no sibling offers
+  there is no CTC baseline and the result says so instead of inventing a
+  match. Advisory only — it never changes the `Verified` definition.
 - **Prompt Injection Hardening (`src/lib/evidence.ts`):** Untrusted PDF
   compensation slices are wrapped in `<UNTRUSTED_DOCUMENT_TEXT>` delimiters
   before model extraction and rejected unless quoted verbatim from the PDF.
@@ -122,20 +140,23 @@ consent bound to one offer id, cross-issuer review denied, appeals limited to
 the affected subject, lifecycle and case transitions outside the allowed map
 denied, wrong request codes create no access, health endpoint reports AI as
 configured only for Groq, zero-PII public `/api/verify` responses, HMAC tamper
-detection, and closed `/api/private` `503` guard. Total suite: 64 Node tests +
+detection, and closed `/api/private` `503` guard. Total suite: 95 Node tests +
 4 Playwright E2E/axe suites (see [README.md](../README.md)).
 
 ## Not implemented (stated plainly)
 
 - Blockchain immutable records (optional in the problem statement; integrity is
   provided via HMAC-SHA256 offer signatures + SHA-256 hash-chained audit logs).
-- Automated live DNS TXT lookups (org approval currently uses reviewer-checked
-  evidence notes alongside `.eml` header forensics).
+- Live signup is verified end to end: migration 0005 was applied live
+  30 Nov 2026 19:03–19:07 IST, Auth Site URL and `/auth/callback` redirect
+  were set the same evening, and signup was verified 19:21 IST
+  (confirmation email → callback → session, database-sourced role
+  `candidate`).
 - Live Supabase database (`nerctqankzazczgpiaae`) has migrations `0001`–`0006`
-  applied (`0` `anon_security_definer_function_executable` and `0` `auth_rls_initplan`
-  advisor warnings), `edge_logs` confirmed signup + `/auth/callback` `303`
-  redirect, and the owner completed Supabase Dashboard URL/Auth setup. What
-  remains unprovisioned/unwired for real-data launch: `platform_admins`
-  currently has `0` admins / `0` MFA factors, custom SMTP is not configured, and
-  genuine-document Storage upload/scanning + live org/issuance UI remain gated in
-  `synthetic-only` mode.
+  applied (`0` `anon_security_definer_function_executable` and `0`
+  `auth_rls_initplan` advisor warnings), `edge_logs` confirmed signup +
+  `/auth/callback` `303` redirect, and the owner completed Supabase Dashboard
+  URL/Auth setup. What remains unprovisioned/unwired for real-data launch:
+  `platform_admins` currently has `0` admins / `0` MFA factors, custom SMTP
+  is not configured, and genuine-document Storage upload/scanning + live
+  org/issuance UI remain gated in `synthetic-only` mode.

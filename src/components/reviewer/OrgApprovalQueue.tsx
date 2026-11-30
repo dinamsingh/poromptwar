@@ -45,6 +45,23 @@ export function OrgApprovalQueue({
           {org.reviewReason && (
             <blockquote>Admin note: {org.reviewReason}</blockquote>
           )}
+          {org.dnsCheckedAt ? (
+            <p className="muted">
+              DNS TXT checked {new Date(org.dnsCheckedAt).toLocaleString()}:{" "}
+              {org.dnsError
+                ? `lookup failed (${org.dnsError})`
+                : org.dnsMarkerFound
+                  ? "OfferTrust verification marker found"
+                  : org.dnsTxtFound
+                    ? "TXT records found, no OfferTrust marker"
+                    : "no TXT records found"}
+            </p>
+          ) : (
+            <p className="muted">
+              Publish <code>offertrust-verification</code> as a TXT record on{" "}
+              {org.domain ?? "the org domain"} and check it below.
+            </p>
+          )}
           {!org.approved && (
             <>
               <label htmlFor={`org-reason-${org.id}`}>
@@ -59,6 +76,20 @@ export function OrgApprovalQueue({
                 placeholder="Verify domain TXT / corporate proof (12+ characters)"
               />
               <div className="actions">
+                {org.domain && (
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(
+                        { action: "checkDomain", orgId: org.id },
+                        "DNS TXT checked.",
+                      )
+                    }
+                  >
+                    Check DNS TXT
+                  </button>
+                )}
                 <button
                   disabled={busy}
                   onClick={() =>

@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { read } from "@/lib/store";
 import { publicVerifyOffer, seed } from "@/lib/domain";
+import { allOffers } from "@/lib/domain/state";
+import { compareSubmissionToGroundTruth } from "@/lib/ground-truth";
 import { privateJson, readBoundedBody } from "@/lib/http";
 import { checkDeterministicCtc, evaluateScamSignals } from "@/lib/forensics";
 
@@ -16,6 +18,8 @@ const scanSchema = z
     variable: z.number().int().nonnegative().max(100_000_000).optional(),
     writtenCtc: z.string().max(200).optional(),
     senderEmail: z.string().max(160).optional(),
+    reference: z.string().max(80).optional(),
+    role: z.string().max(120).optional(),
   })
   .strict();
 
@@ -63,9 +67,32 @@ export async function POST(req: NextRequest) {
       cohortMedian: 1_200_000,
       senderEmail: body.senderEmail ?? null,
     });
+    let groundTruth = null;
+    if (body.reference) {
+      const cookie = req.cookies.get("ot_demo")?.value;
+      const state = (cookie && (await read(cookie))) || seed();
+      const ref = body.reference.trim().toUpperCase();
+      const offer = allOffers(state).find(
+        (o) => o.reference.toUpperCase() === ref,
+      );
+      const org = offer
+        ? state.organizations.find((o) => o.id === offer.issuerId)
+        : undefined;
+      groundTruth = compareSubmissionToGroundTruth(
+        {
+          reference: body.reference,
+          digest: null,
+          ctc: body.ctc ?? null,
+          role: body.role ?? null,
+        },
+        offer,
+        org,
+      );
+    }
     return privateJson({
       ctcMath,
       signals,
+      groundTruth,
       advisoryOnly: true,
     });
   } catch (e) {

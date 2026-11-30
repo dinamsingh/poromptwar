@@ -1,4 +1,8 @@
 import { verifyOfferSignature } from "../crypto";
+import {
+  compareOfferToGroundTruth,
+  type GroundTruthResult,
+} from "../ground-truth";
 import { AUDIT_GENESIS, verifyAuditChain } from "./audit";
 import {
   allOffers,
@@ -30,6 +34,7 @@ export type PublicVerifyResult = {
   signatureValid: boolean;
   auditChainValid: boolean;
   auditHeadHash: string;
+  groundTruth: GroundTruthResult | null;
 };
 
 /**
@@ -65,6 +70,7 @@ export function publicVerifyOffer(
       signatureValid: false,
       auditChainValid,
       auditHeadHash,
+      groundTruth: null,
     };
   }
 
@@ -95,5 +101,12 @@ export function publicVerifyOffer(
     signatureValid,
     auditChainValid,
     auditHeadHash,
+    groundTruth: compareOfferToGroundTruth(
+      offer,
+      org,
+      allOffers(s).filter(
+        (o) => o.issuerId === offer.issuerId && o.id !== offer.id,
+      ),
+    ),
   };
 }

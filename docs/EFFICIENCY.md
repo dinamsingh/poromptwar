@@ -8,8 +8,8 @@ from the deployed Worker and the repository; nothing here is a projection.
 - One Cloudflare Workers app (OpenNext packaging) serves the whole product
   — frontend, API routes, and the demo store — at
   https://offertrust.singhdindayal394.workers.dev. No separate API server.
-- Current live deployment (`ceb4a6fa-2fad-4081-aa64-55d34516e289`, 30 Nov 2026,
-  from `a26d24a`) runs the same OpenNext Workers packaging; historical
+- Current live deployment (`1a2fddf0-fd85-4175-949c-62d7a7422428`, 1 Dec 2026,
+  from `a26d24a` + rank-1 apply) runs the same OpenNext Workers packaging; historical
   Worker v10 (`8fc60930`) measured total upload `9,936.72 KiB` / gzip
   `2,081.71 KiB`, dominated by the Next.js server runtime and `unpdf`.
 - Static assets are served from the Workers assets binding; the demo store
@@ -48,6 +48,15 @@ from the deployed Worker and the repository; nothing here is a projection.
 - **Deterministic pre-checks:** PDF structure scanning, `.eml` header checks,
   INR words-vs-numbers arithmetic, and scam regex heuristics execute locally
   with zero model API cost.
+- **Gated OCR (scanned PDFs only):** `extractDocumentText()`
+  (`src/lib/ocr.ts`) runs the OCR.space adapter only when embedded text
+  extraction finds nothing — never on every upload. Bounded cost: 1 MiB
+  input cap, 15s timeout, one provider call per fallback. Without the
+  `OCR_SPACE_API_KEY` secret the feature reports "not configured" and costs
+  nothing.
+- **DNS TXT org check:** `verifyOrgDomain()` (`src/lib/dns.ts`) is a single
+  DNS-over-HTTPS fetch per check (5s timeout), rate-limited to 30 checks per
+  hour per visitor. No key, no per-call cost beyond one HTTPS request.
 - **Open operational items:** Production latency/CPU telemetry and live Supabase
   project spend metrics are read from Cloudflare/Supabase dashboards rather than
   queried by this repository; no custom bundle stripping has been applied to the
