@@ -33,6 +33,14 @@ async function main() {
     console.log(`${error ? "FAIL" : "PASS"}: required table ${table}`);
     failed ||= Boolean(error);
   }
+  const { error: roleError } = await server
+    .from("profiles")
+    .select("role")
+    .limit(0);
+  console.log(
+    `${roleError ? "FAIL" : "PASS"}: profiles.role column (migration 0005)`,
+  );
+  failed ||= Boolean(roleError);
   const { data: bucket, error: bucketError } =
     await server.storage.getBucket("offer-documents");
   const privateBucket = !bucketError && bucket?.public === false;

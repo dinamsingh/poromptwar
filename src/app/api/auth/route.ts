@@ -35,14 +35,31 @@ export async function GET() {
     // Only trusted database records may supply roles; never expose or use user_metadata as authority.
     const { data: profile, error: profileError } = await db
       .from("profiles")
-      .select("id,display_name,request_code")
+      .select("id,display_name,request_code,role")
       .eq("id", user.id)
       .single();
-    if (profileError)
-      return json(
-        { error: "Account provisioning is incomplete. Contact the operator." },
-        503,
-      );
+    if (profileError) {
+      // Databases without migration 0005 have no role column yet; fall back
+      // to the legacy columns and the candidate default instead of failing
+      // sign-in for accounts created before the migration is applied.
+      const legacy = await db
+        .from("profiles")
+        .select("id,display_name,request_code")
+        .eq("id", user.id)
+        .single();
+      if (legacy.error)
+        return json(
+          {
+            error: "Account provisioning is incomplete. Contact the operator.",
+          },
+          503,
+        );
+      return json({
+        enabled: true,
+        user: { id: user.id, email: user.email },
+        profile: { ...legacy.data, role: "candidate" },
+      });
+    }
     return json({
       enabled: true,
       user: { id: user.id, email: user.email },

@@ -169,7 +169,7 @@ test("HR issuance, org approval, notifications, transparency and multi-subject a
   await expect(page.locator(".case")).toContainText("Overturned");
 });
 
-test("mobile layout, keyboard entry, second visitor isolation, and WCAG 2.1 AA axe-core across all roles", async ({
+test("mobile + tablet layout, keyboard entry, second visitor isolation, and WCAG 2.1 AA axe-core across all roles", async ({
   browser,
 }) => {
   const desktopContext = await browser.newContext({
@@ -233,6 +233,34 @@ test("mobile layout, keyboard entry, second visitor isolation, and WCAG 2.1 AA a
     ).toBe(true);
     await expectZeroAxeViolations(p, `${roleLabel} [mobile]`);
   }
+
+  const tabletContext = await browser.newContext({
+    viewport: { width: 768, height: 1024 },
+  });
+  const t = await tabletContext.newPage();
+  await t.goto("/");
+  await expectZeroAxeViolations(t, "Landing [tablet]");
+  await t.getByRole("button", { name: "Try demo" }).focus();
+  await t.keyboard.press("Enter");
+  await expect(
+    t.getByRole("heading", { name: "Your next move, verified." }),
+  ).toBeVisible();
+  expect(
+    await t.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await expectZeroAxeViolations(t, "Candidate [tablet]");
+  await t
+    .getByRole("button", { name: "Recruiter Kite Works", exact: true })
+    .click();
+  expect(
+    await t.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await expectZeroAxeViolations(t, "Recruiter [tablet]");
+  await tabletContext.close();
 
   const other = await browser.newContext();
   const o = await other.newPage();

@@ -112,6 +112,10 @@ export type AuditEntry = {
   object: string;
   outcome: string;
   at: string;
+  /** Hash of the previous entry (AUDIT_GENESIS for the first entry). */
+  prevHash: string;
+  /** SHA-256 over [prevHash, actor, action, object, outcome, at]. */
+  hash: string;
 };
 
 export type CohortMetric = {

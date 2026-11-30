@@ -1,6 +1,6 @@
 # Production rollout — operator setup
 
-Status: deployed 29 Nov 2026 — all four migrations applied to the live `promptwar` Supabase project (16 tables + private `offer-documents` bucket), Supabase publishable/service keys and the Groq key set as Worker secrets, and the Workers demo live-verified end to end. Existing public deployment is fictional-only. No genuine PDFs should be admitted until staging authorization/storage/restore tests pass.
+Status: deployed 29 Nov 2026 — four migrations applied to the live `promptwar` Supabase project (16 tables + private `offer-documents` bucket), Supabase publishable/service keys and the Groq key set as Worker secrets, and the Workers demo live-verified end to end. Migration 0005 (`profiles.role` + admin-only `set_profile_role`) ships in this repo and is validated against real Postgres semantics in `tests/rls.test.ts`; it is NOT yet applied to the live project — apply it via authenticated CLI/SQL-editor access before relying on database roles. The app falls back to the candidate role until then. Existing public deployment is fictional-only. No genuine PDFs should be admitted until staging authorization/storage/restore tests pass.
 
 ## Needed from the owner
 
@@ -8,7 +8,7 @@ Status: deployed 29 Nov 2026 — all four migrations applied to the live `prompt
 2. **Supabase development/staging project:** create a project and retain its database password privately. Supply project URL, anon/publishable client key and server-only service-role key through the private secret card or hosting secret settings, never a chat message. Do not give the application your Supabase account password. Production must use a separate project before real-data launch.
 3. **Hosting and domain:** name of the hosting provider/account you already have, desired domain/subdomain, and access through an appropriate connected service or scoped private credential. No provider purchase or paid-plan change will be made without instruction. A stable HTTPS origin is required for auth redirects.
 4. **GitHub:** repository contents-write access for `dinamsingh/poromptwar`, preferably a fine-grained token limited to that repository. Current local commits have not been pushed because no GitHub authentication is available.
-5. **AI:** server-side `OPENAI_API_KEY` for the selected OpenAI Responses integration. Set a provider billing/usage cap appropriate to your budget. The app's own quotas do not replace provider spending controls.
+5. **AI:** server-side `GROQ_API_KEY` for the Groq chat-completions integration (model `openai/gpt-oss-120b`). Set a provider billing/usage cap appropriate to your budget. The app's own quotas do not replace provider spending controls. Groq is the only live model provider; there is no OpenAI integration anywhere in the app.
 6. **Email:** configure custom SMTP in Supabase Auth using a sender domain you control. Supply the sender address and verify provider DNS records. SMTP credentials belong in Supabase's settings, not the browser or repository. Default Supabase mail is not a production delivery solution.
 
 ## Supabase staging setup
@@ -36,18 +36,20 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR-CLIENT-KEY
 SUPABASE_SERVICE_ROLE_KEY=SERVER-ONLY-SECRET
 PRIVATE_AUTH_ENABLED=false
 PRIVATE_SIGNUP_ENABLED=false
-OPENAI_API_KEY=SERVER-ONLY-SECRET
+GROQ_API_KEY=SERVER-ONLY-SECRET
 ```
 
-Keep auth disabled until migrations and staging provider connectivity are verified. Then enable `PRIVATE_AUTH_ENABLED=true` on staging for login/session tests. The owner selected public signup. Keep `PRIVATE_SIGNUP_ENABLED=false` during setup, then enable it on staging after confirmed-email delivery, abuse controls and onboarding authorization checks pass. A normal signup, when explicitly enabled, can create only a candidate profile. Every sensitive live route will derive identity from verified Auth sessions and roles from trusted database records.
+Keep auth disabled until migrations and staging provider connectivity are verified. Then enable `PRIVATE_AUTH_ENABLED=true` on staging for login/session tests. The owner selected public signup. Keep `PRIVATE_SIGNUP_ENABLED=false` during setup, then enable it on staging after confirmed-email delivery, abuse controls and onboarding authorization checks pass. A normal signup, when explicitly enabled, can create only a candidate profile. Every sensitive live route will derive identity from verified Auth sessions and roles from trusted database records. Auth is now enabled in `wrangler.jsonc` (`PRIVATE_AUTH_ENABLED=true`, `PRIVATE_SIGNUP_ENABLED=true`) and the app returns the database-sourced role on `GET /api/auth`, but live signup is still blocked by two Supabase dashboard settings that no API token can change: Auth Site URL is `http://localhost:3000` and the redirect allow-list is empty (verified live 30 Nov 2026). Until an operator sets Site URL to the canonical Workers origin and allows only its `/auth/callback` redirect, confirmation emails point at localhost and signup cannot complete — do not claim live signup works before that step and a real confirmed signup test.
 
 ## Implemented in this milestone
 
 - Official `@supabase/ssr` server cookie integration, provider-verified `getUser()` session reads, signin/signout and optional candidate registration at `/api/auth` / `/account`.
+- Platform persona roles (`candidate`/`recruiter`/`issuer`/`reviewer`/`coordinator`) live in `profiles.role` (migration 0005). Signup always creates a candidate; `set_profile_role()` is admin-only, validates the role, and writes an audit event. Admin here means a `platform_admins` member with an MFA-verified (`aal2`) session (migration 0003 redefined `is_admin()` to require both). `GET /api/auth` returns the database-sourced role and `/account` displays it. Before migration 0005 is applied live, the API falls back to the candidate role instead of failing sign-in.
+- Lockout: `authRateLimit` allows 10 signin/signup attempts per account per 15 minutes and 200 per hour globally (Postgres `consume_server_limit` RPC); exceeding it returns 429 and further attempts are denied until the window resets. Supabase Auth adds its own email rate limits and account protections on top. Failure to reach the limiter denies auth attempts rather than letting them through.
 - HttpOnly server auth cookies; confirmation required; fixed operator-configured callback destination; no client-provided redirect target or role trust.
 - Atomic PostgreSQL server-only auth rate limiter. Ordinary authenticated and anonymous roles cannot read or call the limiter; service-role access is limited to this backend RPC usage in the auth module. Failure to reach protection denies auth attempts.
 - Configured origin checking, bounded request bodies, generic auth errors, no credential logging, no-store responses.
-- No credentials available yet: live signup/signin/email/cookie refresh/provider error handling still require real staging tests.
+- Live signup/signin/email/cookie refresh/provider error handling still require real staging tests; the Auth Site URL + redirect allow-list dashboard step is still open (see above), and migration 0005 is not yet applied live.
 
 This milestone does **not** open `/api/private`, accept genuine PDFs, or complete production readiness. Organization approval/issuance, storage processing/scanning, organization-specific moderation, operator MFA, password reset, retention/deletion, monitoring and backup restoration are still being implemented/verified.
 
@@ -59,7 +61,7 @@ References: [Supabase SSR](https://supabase.com/docs/guides/auth/server-side/cre
 
 ## Latest local verification
 
-Auth-foundation milestone: production build, lint, typecheck, formatter, **14/14 automated tests** and **2/2 existing Chromium journeys** passed. The new HTTP test proves that a public demo reviewer cookie cannot enable private authentication; missing configuration returns 503 and cross-origin auth mutation returns 403. PostgreSQL integration proves server-limit ACLs, quota exhaustion and expiry reset. The credential card timed out with no values received. Real provider signin/signup, confirmation delivery, cookie refresh and staging storage checks remain unrun.
+Auth-foundation milestone: production build, lint, typecheck, formatter and **51/51 automated tests** (48 Node + 3 Playwright journeys) passed (30 Nov 2026 gap-fill: 51 total, was 14/14 at the milestone). The new HTTP test proves that a public demo reviewer cookie cannot enable private authentication; missing configuration returns 503 and cross-origin auth mutation returns 403. PostgreSQL integration proves server-limit ACLs, quota exhaustion and expiry reset. The credential card timed out with no values received. Real provider signin/signup, confirmation delivery, cookie refresh and staging storage checks remain unrun.
 
 ## Confirmed owner choices and current blockers
 
@@ -96,7 +98,7 @@ npx wrangler deploy --dry-run --outdir /tmp/offertrust-worker-bundle
 npm run cf:deploy
 ```
 
-Before sharing the URL, set `APP_ORIGIN` and `AUTH_SITE_URL` to the actual canonical Workers/custom-domain origin. Set `SUPABASE_URL` to the supplied project URL and configure `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` as runtime secrets (never in committed Wrangler vars). Apply all four migrations via authenticated CLI/SQL-editor access first. Retain `PRIVATE_AUTH_ENABLED=false` and `PRIVATE_SIGNUP_ENABLED=false` until the required live checks pass; then enable public candidate signup explicitly. Runtime-only Supabase names take precedence over legacy NEXT_PUBLIC names so a build cannot freeze the server's project choice.
+Before sharing the URL, set `APP_ORIGIN` and `AUTH_SITE_URL` to the actual canonical Workers/custom-domain origin. Set `SUPABASE_URL` to the supplied project URL and configure `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `GROQ_API_KEY` as runtime secrets (never in committed Wrangler vars). Apply all five migrations via authenticated CLI/SQL-editor access first. Retain `PRIVATE_AUTH_ENABLED=false` and `PRIVATE_SIGNUP_ENABLED=false` until the required live checks pass; then enable public candidate signup explicitly. Runtime-only Supabase names take precedence over legacy NEXT_PUBLIC names so a build cannot freeze the server's project choice.
 
 No token, secret, actual deployment, remote migration, billing change or custom-domain DNS change has occurred. Account plan and real Workers CPU quotas remain unverified. Dry-run upload size was 9,901.83 KiB uncompressed / 2,075.18 KiB gzip.
 

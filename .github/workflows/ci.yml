@@ -35,7 +35,7 @@ jobs:
         run: npm run typecheck
 
       - name: Run unit coverage check
-        run: npm run test:coverage
+        run: npm run coverage:check
 
       - name: Dependency vulnerability audit
         run: npm audit --omit=dev --audit-level=high

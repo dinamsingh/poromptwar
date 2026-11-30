@@ -4,8 +4,15 @@ import Link from "next/link";
 type Account = {
   enabled?: boolean;
   user?: { id: string; email: string } | null;
-  profile?: { display_name: string; request_code: string };
+  profile?: { display_name: string; request_code: string; role?: string };
   error?: string;
+};
+const roleLabels: Record<string, string> = {
+  candidate: "Candidate",
+  recruiter: "Recruiter",
+  issuer: "Issuer",
+  reviewer: "Reviewer",
+  coordinator: "Coordinator",
 };
 export default function AccountPage() {
   const [account, setAccount] = useState<Account | null>(null),
@@ -66,9 +73,17 @@ export default function AccountPage() {
           <>
             <p>Signed in as {account.user.email}.</p>
             <p>
-              Account role: Candidate. Company privileges require separate
-              operator approval.
+              Account role:{" "}
+              {roleLabels[account.profile?.role ?? "candidate"] ?? "Candidate"}.
             </p>
+            {account.profile?.role === "candidate" || !account.profile?.role ? (
+              <p>Company privileges require separate operator approval.</p>
+            ) : (
+              <p>
+                Roles are assigned by a platform admin and are never
+                self-selected.
+              </p>
+            )}
             {account.profile && (
               <p>
                 Your private request code:{" "}
