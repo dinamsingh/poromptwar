@@ -1,12 +1,56 @@
 # OfferTrust
 
-**Continuing with Muse? Start with [MUSE-HANDOFF.md](MUSE-HANDOFF.md)** for the complete implementation state, final owner decisions, test evidence, blockers and ordered remaining work.
+[![CI](https://github.com/dinamsingh/poromptwar/actions/workflows/ci.yml/badge.svg)](https://github.com/dinamsingh/poromptwar/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-99%20passing-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-99-total-all-passing-run-1-dec-2026)
+[![Coverage](https://img.shields.io/badge/coverage-97%25%2B%20lines-brightgreen)](https://github.com/dinamsingh/poromptwar#test-inventory-99-total-all-passing-run-1-dec-2026)
+[![Live demo](https://img.shields.io/badge/live%20demo-online-blue)](https://offertrust.singhdindayal394.workers.dev)
+[![WCAG 2.1 AA](https://img.shields.io/badge/WCAG%202.1%20AA-zero%20violations-brightgreen)](docs/ACCESSIBILITY.md)
 
-Production upgrade in progress: [operator setup and required access](docs/PRODUCTION-SETUP.md). A gated Supabase session/account foundation, approved company-onboarding database rules and Cloudflare Workers packaging/shared demo persistence are implemented. Workers build and local runtime journeys pass; private document/product routes remain closed pending further implementation and live service tests.
+OfferTrust verifies recruitment offer letters before anyone trusts them.
+A candidate uploads an offer and gets a checked, signed result; recruiters
+and issuers work from the same verified record — and the candidate decides
+who sees their pay.
+
+## Live demo
+
+**Live demo:** https://offertrust.singhdindayal394.workers.dev
+
+| Field            | Detail                                                                                                                                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live URL         | https://offertrust.singhdindayal394.workers.dev                                                                                                                                                                   |
+| Worker           | `1a2fddf0-fd85-4175-949c-62d7a7422428` (head `a26d24a` + rank-1 apply, merged with `754dd2b`)                                                                                                                     |
+| Demo reference   | `OT-DEMO-1042` — Asha / Neem Labs / Kite Works, ₹12,00,000                                                                                                                                                        |
+| Verify, zero PII | [Check any offer](https://offertrust.singhdindayal394.workers.dev/verify) by reference or SHA-256 digest, with no personal data returned                                                                          |
+| 90-second flow   | [Full judge script](docs/SUBMISSION.md): Try demo → Verify original ₹12,00,000 → CTC-only consent grant and read → revoke → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation, appeal and dismiss |
+
+Verified live after deploy: health `{ok, synthetic-only, aiConfigured:true, signingConfigured:true, authConfigured:true}`; `GET /api/verify?reference=OT-DEMO-1042` returns 200 with `signatureValid:true, auditChainValid:true` and a `groundTruth` field (verdict `no-baseline`); POST `/api/verify` returns 200 with `referenceMatch:true, roleMatch:true`, verdict `partial`, `advisoryOnly:true`; `/verify` and `/account` return 200; demo start returns 200 with `auditIntegrity.valid:true`.
+
+The Reviewer extraction runs on **Live AI (Groq)** with exact quotes validated against the document text. All six Supabase migrations (0001–0006) are applied to the live `promptwar` project (16 tables + private `offer-documents` bucket), and **live signup was verified end to end 19:21 IST** (confirmation email → callback → session, database-sourced role `candidate`). Full details: [Live verification status](#live-verification-status-checked-1-dec-2026).
+
+## Contents
+
+- [Live demo](#live-demo)
+- [Architecture](#architecture)
+- [End-to-end verification pipeline](#end-to-end-verification-pipeline)
+- [Signup → role → consent](#signup--role--consent)
+- [Fraud → investigation → appeal → blacklist](#fraud--investigation--appeal--blacklist)
+- [CI pipeline](#ci-pipeline)
+- [Evaluation](#evaluation)
+- [Rank-1 parity — OfferTrust vs Jay Shree (96.69)](#rank-1-parity--offertrust-vs-jay-shree-9669)
+- [Problem-statement coverage](#problem-statement-coverage)
+- [What changed after attempt 2](#what-changed-after-attempt-2)
+- [Test inventory (99 total, all passing, run 1 Dec 2026)](#test-inventory-99-total-all-passing-run-1-dec-2026)
+- [Live verification status (checked 1 Dec 2026)](#live-verification-status-checked-1-dec-2026)
+- [Run and verify](#run-and-verify)
+- [Configure real generative extraction](#configure-real-generative-extraction)
+- [Persistence and authorization](#persistence-and-authorization)
+- [Supabase groundwork / genuine-data boundary](#supabase-groundwork--genuine-data-boundary)
+- [Stable deployment](#stable-deployment)
+- [AI-assisted build record](#ai-assisted-build-record)
+- [Development](#development)
+- [Honest limitations](#honest-limitations)
 
 **[Public repository](https://github.com/dinamsingh/poromptwar)** — 125 files tracked (`src/` is 62 TypeScript files, 7,673 lines, max 276 lines/file). The rank-1 gap-fill split the domain modules, added the security/evidence/forensics suites, the coverage gate, migration 0005 and four criterion docs; commit `a26d24a` added the zero-PII `/verify` route, structural PDF forensics, `.eml` intake, HMAC-SHA256 offer attestations and the 7-day extraction cache. The merge of `754dd2b` added migration 0006 (RLS hardening: `anon` execute revoked on `set_profile_role`, `(select auth.uid())` policies) and a docs sync.
-
-**Live demo:** https://offertrust.singhdindayal394.workers.dev — Worker `1a2fddf0-fd85-4175-949c-62d7a7422428`, built from head `a26d24a` plus the rank-1 apply (DNS TXT, gated OCR, ground-truth, CI split, 31 new tests) and deployed 1 Dec 2026. Live-verified after deploy: health `{ok, synthetic-only, aiConfigured:true, signingConfigured:true, authConfigured:true}`; `GET /api/verify?reference=OT-DEMO-1042` returns 200 with `signatureValid:true, auditChainValid:true` and a `groundTruth` field (verdict `no-baseline`, honest signals); POST `/api/verify` scan with a reference returns 200 with `referenceMatch:true, roleMatch:true`, verdict `partial`, `advisoryOnly:true`; `/verify` and `/account` return 200; `GET /api/auth` returns `{enabled:true, user:null}` signed out; demo start returns 200 with `auditIntegrity.valid:true`. The full 90-second judge flow passed end to end (Try demo → Verify original ₹12,00,000 → CTC-only consent grant and read → revoke → changed copy ₹18,00,000 with ₹6,00,000 difference → investigation confirm, appeal and dismiss), and the Reviewer extraction runs on **Live AI (Groq)** with exact quotes validated against the document text. All six Supabase migrations (0001–0006) are applied to the live `promptwar` project (16 tables + private `offer-documents` bucket); migration 0005 (`profiles.role` + admin-only `set_profile_role`) was applied live 30 Nov 2026 19:03–19:07 IST, migration 0006 (RLS hardening) was applied live and verified from the database policy form, Auth Site URL and `/auth/callback` redirect were set the same evening, and **live signup was verified end to end 19:21 IST** (confirmation email → callback → session, database-sourced role `candidate`). Supabase runtime secrets, the Groq key and `OFFER_SIGNING_SECRET` are set on the Worker.
 
 **Tests:** 95 Node tests + 4 Playwright E2E/axe suites = 99 total, all passing (run 1 Dec 2026). Unit coverage (12 unit suites): lines `97.27%`, branches `88.72%`, functions `87.94%`, enforced by a 90/85 gate in CI (`npm run coverage:check`).
 
@@ -92,7 +136,7 @@ flowchart LR
     Push --> Unit --> Release --> Deploy
 ```
 
-> The release job ships in `.github/workflows/ci.yml` (unit + release with a real Postgres 17 service); its first GitHub Actions run is unverified until it happens.
+> The release job ships in `.github/workflows/ci.yml` (unit + release with a real Postgres 17 service). Both jobs passed on `a1d4f26` (verified 1 Dec 2026, 02:55 IST, via the GitHub Actions API).
 
 ## Evaluation
 
@@ -103,12 +147,12 @@ evaluation. No new scores are claimed here — only verifiable facts from reposi
 
 ### Code Quality (was 86)
 
-| Evidence                                                                                                                                                                                                                           | Status                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `src/lib/domain.ts` split into 9 focused domain modules + barrel; `CandidatePortal` (564L → 169L), `ReviewerPortal`, `IssuerPortal`, `OfferWorkspace` split into single-purpose components (`<= 300L`, max file 276L)              | ✅ Done                                              |
-| All 62 `src/**/*.ts(x)` files `<= 300` lines, 7,673 lines total (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md)           |
-| Format, lint, typecheck, coverage gate (90/85), unit + HTTP + security + forensics + RLS + e2e + Workers build in CI                                                                                                               | ✅ `.github/workflows/ci.yml`                        |
-| CI runs unit + release jobs (release: real Postgres 17 service, migrate, build, E2E, Workers build)                                                                                                                                | ✅ Implemented (first GitHub Actions run unverified) |
+| Evidence                                                                                                                                                                                                                           | Status                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `src/lib/domain.ts` split into 9 focused domain modules + barrel; `CandidatePortal` (564L → 169L), `ReviewerPortal`, `IssuerPortal`, `OfferWorkspace` split into single-purpose components (`<= 300L`, max file 276L)              | ✅ Done                                                                         |
+| All 62 `src/**/*.ts(x)` files `<= 300` lines, 7,673 lines total (enforced automatically by `tests/verify-security.test.ts`); shared HTTP (`http.ts`), fraud report (`FraudReportForm.tsx`), and schema (`demo-actions.ts`) helpers | ✅ [CODE_QUALITY.md](docs/CODE_QUALITY.md)                                      |
+| Format, lint, typecheck, coverage gate (90/85), unit + HTTP + security + forensics + RLS + e2e + Workers build in CI                                                                                                               | ✅ `.github/workflows/ci.yml`                                                   |
+| CI runs unit + release jobs (release: real Postgres 17 service, migrate, build, E2E, Workers build)                                                                                                                                | ✅ Implemented — both jobs passed on `a1d4f26` (verified 1 Dec 2026, 02:55 IST) |
 
 ### Security (was 98)
 
@@ -181,7 +225,7 @@ Jay Shree's repo is the tied rank-1 build (`jaysrivastava10125/OfferTrust`, last
 | OCR (scanned PDFs)         | ✅ Gated OCR.space adapter (`src/lib/ocr.ts`, 15s timeout, 1 MiB cap, 8 tests); needs OCR_SPACE_API_KEY secret — without it reports "not configured"; Groq lists 11 models, none vision-capable (re-verified live 1 Dec 2026) | ✅ Bounded Cloud Vision OCR                                                   |
 | Hash-chained audit         | ✅ `prevHash` + SHA-256, tamper test                                                                                                                                                                                          | ✅ Hash-chained ledger                                                        |
 | Consent                    | ✅ Field-level, offer-bound, expiry, server-enforced                                                                                                                                                                          | ✅ 5 scopes, fail-closed                                                      |
-| CI                         | Unit + release jobs (first GitHub Actions run unverified)                                                                                                                                                                     | Single `verify` job                                                           |
+| CI                         | Unit + release jobs — both passed on `a1d4f26` (verified 1 Dec 2026, 02:55 IST)                                                                                                                                               | Single `verify` job                                                           |
 | README diagrams            | 5 Mermaid diagrams (this file)                                                                                                                                                                                                | 4 Mermaid diagrams                                                            |
 | Accessibility              | axe WCAG 2.1 AA, 0 violations, desktop + tablet + mobile                                                                                                                                                                      | 7 axe suites, 12 a11y tests                                                   |
 
@@ -395,11 +439,16 @@ Commit `a26d24a` (30 Nov 2026, built on the owner's laptop) added the zero-PII `
 
 See [verification evidence](docs/VERIFICATION.md) for pass/blocked distinctions and remaining hardening work. Final Hack2skill submission is the participant’s responsibility; no submission was made by the agent.
 
+## Development
+
+**Continuing with Muse? Start with [MUSE-HANDOFF.md](MUSE-HANDOFF.md)** for the complete implementation state, final owner decisions, test evidence, blockers and ordered remaining work.
+
+Production upgrade in progress: [operator setup and required access](docs/PRODUCTION-SETUP.md). A gated Supabase session/account foundation, approved company-onboarding database rules and Cloudflare Workers packaging/shared demo persistence are implemented. Workers build and local runtime journeys pass; private document/product routes remain closed pending further implementation and live service tests.
+
 ## Honest limitations
 
 - **OCR for scanned PDFs is implemented but key-gated.** The Groq key lists 11 models (verified live 30 Nov 2026) and none is vision-capable, so the adapter uses OCR.space instead. Without the `OCR_SPACE_API_KEY` secret it reports "not configured" and scanned PDFs keep manual review with a truthful label. Matching the rank-1 build's Cloud Vision OCR would need Google Cloud Vision credentials this project does not have.
 - **Automated DNS TXT org verification is implemented** (DoH via `dns.google`, 5s timeout, advisory only, rate-limited 30/hour) and wired into the issuer form and reviewer queue, with 8 tests passing.
-- **CI runs unit + release jobs**, but the release job's first GitHub Actions run is unverified until it happens.
 - **No manual screen-reader walkthrough** (NVDA/VoiceOver) has been performed; axe-core validates DOM semantics and WCAG rules, not manual screen-reader ergonomics.
 - **Blockchain immutable records are not implemented** (optional in the problem statement; integrity is provided via HMAC-SHA256 offer signatures + SHA-256 hash-chained audit logs).
 - **Live sign-in on the current deploy is unverified** (the test account password was deleted after the verified 19:21 IST signup test; no new account was created for re-testing). The auth code path is unchanged since the verified test.
