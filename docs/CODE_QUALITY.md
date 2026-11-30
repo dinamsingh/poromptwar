@@ -7,7 +7,7 @@ still rough. Every number here is counted directly from `src/` and `tests/`; see
 ## Module map
 
 All domain and UI modules under `src/` stay strictly within `<= 300` lines per
-file (**62 TS/TSX files, 7,673 lines total, max file 276 lines**, enforced
+file (**65 TS/TSX files, 8,059 lines total, max file 288 lines**, enforced
 automatically by `tests/verify-security.test.ts`):
 
 | Module                                                           | Lines | Responsibility                                                     |

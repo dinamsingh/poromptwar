@@ -22,7 +22,6 @@ import {
   decide,
   appeal,
   lifecycle,
-  requireRole,
   audit,
   reviewSubmission,
   issueOffer,
@@ -38,6 +37,7 @@ import { compensationText, extractEvidenceCached } from "@/lib/evidence";
 import { extractDocumentText } from "@/lib/ocr";
 import { verifyOrgDomain } from "@/lib/dns";
 import { analyzePdfDocument } from "@/lib/forensics";
+import { requirePermission } from "@/lib/auth/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
       const t = await token(req);
       await limit("upload:" + t, 30, 3600);
       const s = (await read(t))!;
-      requireRole(s, "candidate");
+      requirePermission(s, "offer.upload");
       const form = await new Response(new Uint8Array(raw), {
         headers: { "content-type": req.headers.get("content-type")! },
       }).formData();
@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
     }
     if (body.action === "extract") {
       const before = (await read(t))!;
-      requireRole(before, "reviewer", "issuer");
+      requirePermission(before, "submission.extract");
       if (!before.submissions.some((x) => x.id === body.id))
         throw new Denied("Submission not found.");
       await limit(
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
         86400,
       );
       const subMeta = await mutate(t, (s) => {
-        requireRole(s, "reviewer", "issuer");
+        requirePermission(s, "submission.extract");
         const sub = s.submissions.find((x) => x.id === body.id);
         if (!sub) throw new Denied("Submission not found.");
         if (s.aiCalls >= 6)

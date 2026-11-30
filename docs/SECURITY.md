@@ -57,6 +57,46 @@ names the code or test that proves it.
 - Server-side role checks exist on reads as well as writes: recruiter
   projections exclude the entire offer record, and `/api/document/:id`
   denies recruiters even with salary consent.
+- **Formal RBAC permission matrix (`src/lib/auth/permissions.ts`, 1 Dec 2026):**
+  20 named permissions (`offer.upload`, `offer.issue`, `offer.lifecycle`,
+  `submission.review`, `submission.extract`, `consent.request`,
+  `consent.grant`, `consent.revoke`, `consent.read`, `case.report`,
+  `case.decide`, `case.appeal`, `org.request`, `org.review`, `org.dnsCheck`,
+  `document.read`, `audit.read`, `analytics.read`, `org.read`,
+  `verify.public`) mapped per role over the app's five roles (candidate,
+  recruiter, issuer, reviewer, coordinator-as-placement). `can(role,
+permission)` is the single check; `requirePermission(session,
+permission)` throws the same `Denied` error as the old `requireRole` and
+  is wired into every domain mutation (`offers.ts`, `consent.ts`,
+  `cases.ts`, `orgs.ts`) and the API route gates (`/api/demo` upload and
+  extract, `/api/document/:id`). Read permissions are enforced by the
+  existing view-layer gating (`src/lib/domain/view.ts`); the demo role-tab
+  flow is unchanged. `other-recruiter` stays an isolation-test persona
+  (request/read only, no document access). Proven by
+  `tests/permissions.test.ts` (6 tests: matrix completeness, per-role
+  `can()`, denied combinations, wiring regression).
+
+## Deterministic verdict engine (advisory only)
+
+- `src/lib/verdict.ts` (`determineVerdict`, pure function, 1 Dec 2026)
+  turns the verification signals already computed into one of
+  `VERIFIED` / `MISMATCH` / `SUSPICIOUS` / `UNVERIFIABLE` plus
+  human-readable reasons. Ordered rules: `MISMATCH` on any hard
+  contradiction (ground-truth mismatch, any compared field false, CTC sum
+  or words mismatch); `SUSPICIOUS` on any high-severity scam signal, ≥2
+  medium signals, or forensic flags (active content / near-duplicate);
+  `VERIFIED` only when ground truth is `match`, arithmetic holds, zero
+  medium+ signals, DNS marker found if DNS was run, and OCR not failed /
+  not-configured if OCR was needed; otherwise `UNVERIFIABLE` with reasons
+  naming what is missing. Signals not computed are passed as `null` and
+  mean "not part of this check", never "failed" — OCR "not configured"
+  (no key yet) is therefore honest, not a pass or a failure.
+- Wired into `POST /api/verify` (adds `verdict` + `verdictReasons`, every
+  existing field unchanged) and surfaced on the `/verify` page as a verdict
+  pill + reasons + an "Advisory only" note. The engine never replaces
+  human review. Proven by `tests/verdict.test.ts` (15 tests: all four
+  verdicts reachable, DNS/OCR caps, determinism, MISMATCH outranks
+  SUSPICIOUS) and the `/verify` Playwright journey.
 
 ## Cryptographic Integrity, Forensics, and Headers
 
@@ -133,14 +173,16 @@ names the code or test that proves it.
 
 ## Negative / invariant test suite
 
-`tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (12 tests), and
-`tests/verify-security.test.ts` (4 tests) prove security invariants and denials:
-role self-assignment forbidden, revoked/expired consent returns "Consent required",
-consent bound to one offer id, cross-issuer review denied, appeals limited to
-the affected subject, lifecycle and case transitions outside the allowed map
-denied, wrong request codes create no access, health endpoint reports AI as
-configured only for Groq, zero-PII public `/api/verify` responses, HMAC tamper
-detection, and closed `/api/private` `503` guard. Total suite: 95 Node tests +
+`tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (12 tests),
+`tests/permissions.test.ts` (6 tests), `tests/verdict.test.ts` (15 tests),
+and `tests/verify-security.test.ts` (5 tests) prove security invariants and
+denials: role self-assignment forbidden, revoked/expired consent returns
+"Consent required", consent bound to one offer id, cross-issuer review
+denied, appeals limited to the affected subject, lifecycle and case
+transitions outside the allowed map denied, wrong request codes create no
+access, health endpoint reports AI as configured only for Groq, zero-PII
+public `/api/verify` responses, HMAC tamper detection, and closed
+`/api/private` `503` guard. Total suite: 117 Node tests +
 4 Playwright E2E/axe suites (see [README.md](../README.md)).
 
 ## Not implemented (stated plainly)

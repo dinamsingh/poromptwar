@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Search, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ScanVerdict } from "@/components/ScanVerdict";
 
 type VerifyResponse = {
   found?: boolean;
@@ -31,6 +32,8 @@ type ScanResponse = {
   };
   signals?: { code: string; severity: string; message: string }[];
   groundTruth?: { verdict: string; signals: string[] } | null;
+  verdict?: string;
+  verdictReasons?: string[];
   error?: string;
 };
 
@@ -244,16 +247,25 @@ export default function VerifyPage() {
           <div className="holding-box" role="status" aria-live="polite">
             {scanResult.error ? (
               <p className="field-error">{scanResult.error}</p>
-            ) : !scanResult.signals?.length ? (
-              <p>No advisory scam signals detected in the supplied text.</p>
             ) : (
-              <ul className="forensic-list">
-                {scanResult.signals.map((sig, i) => (
-                  <li key={i}>
-                    <strong>{sig.code}</strong> ({sig.severity}): {sig.message}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ScanVerdict
+                  verdict={scanResult.verdict}
+                  verdictReasons={scanResult.verdictReasons}
+                />
+                {!scanResult.signals?.length ? (
+                  <p>No advisory scam signals detected in the supplied text.</p>
+                ) : (
+                  <ul className="forensic-list">
+                    {scanResult.signals.map((sig, i) => (
+                      <li key={i}>
+                        <strong>{sig.code}</strong> ({sig.severity}):{" "}
+                        {sig.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
             {scanResult.groundTruth && (
               <div>

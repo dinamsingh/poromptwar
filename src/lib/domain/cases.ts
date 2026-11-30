@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { parseEmlHeaders, type EmlSummary } from "../eml";
-import { Denied, isRestricted, normalizeState, requireRole } from "./state";
+import { requirePermission } from "../auth/permissions";
+import { Denied, isRestricted, normalizeState } from "./state";
 import { audit } from "./audit";
 import { notify } from "./notifications";
 import type { Case, Role, State, SubjectType } from "../types";
@@ -22,14 +23,7 @@ export function report(
   emlText?: string,
 ) {
   normalizeState(s);
-  requireRole(
-    s,
-    "candidate",
-    "recruiter",
-    "other-recruiter",
-    "issuer",
-    "reviewer",
-  );
+  requirePermission(s, "case.report");
   if (evidence.trim().length < 12)
     throw new Error("Describe private evidence in at least 12 characters.");
   if (submissionId) {
@@ -68,7 +62,7 @@ export function report(
 
 export function decide(s: State, id: string, decision: string, reason: string) {
   normalizeState(s);
-  requireRole(s, "reviewer");
+  requirePermission(s, "case.decide");
   const c = s.cases.find((c) => c.id === id);
   if (!c) throw new Denied("Case not found.");
   if (reason.trim().length < 12)
@@ -99,7 +93,7 @@ export function decide(s: State, id: string, decision: string, reason: string) {
 
 export function appeal(s: State, id: string, reason: string) {
   normalizeState(s);
-  requireRole(s, "candidate", "recruiter", "other-recruiter", "issuer");
+  requirePermission(s, "case.appeal");
   const c = s.cases.find((item) => item.id === id);
   const authorized =
     c &&

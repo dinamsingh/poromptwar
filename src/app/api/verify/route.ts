@@ -6,6 +6,7 @@ import { allOffers } from "@/lib/domain/state";
 import { compareSubmissionToGroundTruth } from "@/lib/ground-truth";
 import { privateJson, readBoundedBody } from "@/lib/http";
 import { checkDeterministicCtc, evaluateScamSignals } from "@/lib/forensics";
+import { determineVerdict } from "@/lib/verdict";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,10 +90,17 @@ export async function POST(req: NextRequest) {
         org,
       );
     }
+    const verdict = determineVerdict({
+      ctcMath,
+      signals,
+      groundTruth,
+    });
     return privateJson({
       ctcMath,
       signals,
       groundTruth,
+      verdict: verdict.verdict,
+      verdictReasons: verdict.reasons,
       advisoryOnly: true,
     });
   } catch (e) {

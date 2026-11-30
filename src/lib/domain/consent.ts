@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { requirePermission } from "../auth/permissions";
 import {
   Denied,
   current,
   findOfferById,
   isRestricted,
   normalizeState,
-  requireRole,
 } from "./state";
 import { audit } from "./audit";
 import { notify } from "./notifications";
@@ -13,7 +13,7 @@ import type { Field, Grant, State } from "../types";
 
 export function requestAccess(s: State, code: string) {
   normalizeState(s);
-  requireRole(s, "recruiter", "other-recruiter");
+  requirePermission(s, "consent.request");
   if (isRestricted(s, "recruiter", s.role)) {
     throw new Denied(
       "Your recruiter account is currently restricted due to a confirmed fraud decision.",
@@ -47,7 +47,7 @@ export function grant(
   offerId?: string,
 ) {
   normalizeState(s);
-  requireRole(s, "candidate");
+  requirePermission(s, "consent.grant");
   if (isRestricted(s, "candidate", "asha")) {
     throw new Denied(
       "Account is currently restricted; appeal the confirmed decision to restore sharing.",
@@ -106,7 +106,7 @@ export function grant(
 
 export function disclosure(s: State, offerId?: string) {
   normalizeState(s);
-  requireRole(s, "recruiter", "other-recruiter");
+  requirePermission(s, "consent.read");
   if (isRestricted(s, "recruiter", s.role)) {
     throw new Denied(
       "Your recruiter account is currently restricted due to a confirmed fraud decision.",
@@ -145,7 +145,7 @@ export function holdingStatus(s: State): {
   verifiedCount: number | null;
 } {
   normalizeState(s);
-  requireRole(s, "recruiter", "other-recruiter");
+  requirePermission(s, "consent.read");
   if (isRestricted(s, "recruiter", s.role)) {
     return {
       status: "Consent required",
@@ -187,7 +187,7 @@ export function holdingStatus(s: State): {
 
 export function revoke(s: State, id: string) {
   normalizeState(s);
-  requireRole(s, "candidate");
+  requirePermission(s, "consent.revoke");
   const g = s.grants.find((g) => g.id === id && g.candidateId === "asha");
   if (!g) throw new Denied("Grant not found.");
   if (!g.revoked) {

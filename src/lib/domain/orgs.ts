@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Denied, normalizeState, requireRole } from "./state";
+import { requirePermission } from "../auth/permissions";
+import { Denied, normalizeState } from "./state";
 import { audit } from "./audit";
 import { notify } from "./notifications";
 import type { DnsTxtCheck } from "../dns";
@@ -12,7 +13,7 @@ export function requestOrg(
   evidenceNote: string,
 ): Organization {
   normalizeState(s);
-  requireRole(s, "issuer");
+  requirePermission(s, "org.request");
   const cleanName = name.trim();
   const cleanDomain = domain.trim().toLowerCase();
   const cleanNote = evidenceNote.trim();
@@ -58,7 +59,7 @@ export function reviewOrg(
   reason: string,
 ): Organization {
   normalizeState(s);
-  requireRole(s, "reviewer");
+  requirePermission(s, "org.review");
   const org = s.organizations.find((o) => o.id === orgId);
   if (!org) throw new Denied("Organization not found.");
   if (reason.trim().length < 12) {
@@ -96,7 +97,7 @@ export function recordDnsCheck(
   check: DnsTxtCheck,
 ): Organization {
   normalizeState(s);
-  requireRole(s, "reviewer", "issuer");
+  requirePermission(s, "org.dnsCheck");
   const org = s.organizations.find((o) => o.id === orgId);
   if (!org) throw new Denied("Organization not found.");
   org.dnsCheckedAt = check.checkedAt;

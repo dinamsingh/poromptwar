@@ -287,6 +287,8 @@ test("public /verify and /account routes pass WCAG 2.1 AA axe-core and functiona
     .fill("Pay registration fee within 24 hours.");
   await page.getByRole("button", { name: "Run advisory risk scan" }).click();
   await expect(page.getByText("UPFRONT_FEE_DEMAND")).toBeVisible();
+  await expect(page.getByText("SUSPICIOUS")).toBeVisible();
+  await expect(page.getByText("Advisory only")).toBeVisible();
 
   await page.goto("/account");
   await expectZeroAxeViolations(page, "Account [desktop]");

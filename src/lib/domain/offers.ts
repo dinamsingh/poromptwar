@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { signOfferRecord } from "../crypto";
+import { requirePermission } from "../auth/permissions";
 import type { ForensicSummary } from "../forensics";
 import {
   Denied,
@@ -9,7 +10,6 @@ import {
   findOfferById,
   isRestricted,
   normalizeState,
-  requireRole,
   validIssuer,
 } from "./state";
 import { audit } from "./audit";
@@ -37,7 +37,7 @@ export function issueOffer(
   },
 ): IssuedOffer {
   normalizeState(s);
-  requireRole(s, "issuer");
+  requirePermission(s, "offer.issue");
   const issuerId = input.issuerId || "neem";
   if (isRestricted(s, "company", issuerId)) {
     throw new Denied(
@@ -114,7 +114,7 @@ export function upload(
   forensics?: ForensicSummary,
 ) {
   normalizeState(s);
-  requireRole(s, "candidate");
+  requirePermission(s, "offer.upload");
   const prior = s.submissions.find(
     (x) =>
       x.candidateId === candidateId &&
@@ -161,6 +161,7 @@ export function upload(
 
 export function lifecycle(s: State, next: Lifecycle, offerId?: string) {
   normalizeState(s);
+  requirePermission(s, "offer.lifecycle");
   const target = offerId ? findOfferById(s, offerId) : s.offer;
   if (!target) throw new Denied("Offer not found.");
   const allowed: Record<string, Lifecycle[]> =
@@ -188,7 +189,7 @@ export function reviewSubmission(
   reason: string,
 ) {
   normalizeState(s);
-  requireRole(s, "reviewer", "issuer");
+  requirePermission(s, "submission.review");
   const sub = s.submissions.find((x) => x.id === id);
   const offer =
     sub &&

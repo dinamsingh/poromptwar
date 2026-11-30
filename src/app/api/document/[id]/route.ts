@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { read, mutate } from "@/lib/store";
-import { requireRole, audit } from "@/lib/domain";
+import { audit } from "@/lib/domain";
+import { requirePermission } from "@/lib/auth/permissions";
 import { fixtureBytes } from "@/lib/fixtures.generated";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function GET(
     const token = req.cookies.get("ot_demo")?.value;
     const s = token && (await read(token));
     if (!s) throw new Error("Denied");
-    requireRole(s, "candidate", "issuer", "reviewer");
+    requirePermission(s, "document.read");
     const { id } = await context.params;
     const sub = s.submissions.find((x) => x.id === id);
     if (!sub) throw new Error("Denied");
