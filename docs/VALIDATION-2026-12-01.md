@@ -1,6 +1,6 @@
 # Validation: private uploads and compensation evidence
 
-Executed on 1 December 2026 using Node 24. Fictional local data only; no live database was seeded, reset or modified, and no production secret was read. The preceding main source was `1153589`, whose [CI run](https://github.com/dinamsingh/poromptwar/actions/runs/46526244485) passed. This follow-up needs its own CI result.
+Executed on 1 December 2026 using Node 24. Fictional local data only; no live database was seeded, reset or modified, and no production secret was read. The preceding main source was `1153589`, whose [CI run](https://github.com/dinamsingh/poromptwar/actions/runs/46526244485) passed. The final source `710aff1` passed its [own CI run](https://github.com/dinamsingh/poromptwar/actions/runs/46610376379).
 
 ## Actual local results
 
@@ -37,4 +37,4 @@ Still open: full private issuer/reviewer/consent interfaces, hosted authenticate
 
 ## Hosted CI evidence for the main change
 
-[Run 46609204978](https://github.com/dinamsingh/poromptwar/actions/runs/46609204978) completed successfully on `c75e88d`. Both unit and release jobs passed, including formatting, lint, TypeScript, coverage, dependency audit, PostgreSQL 17 migration checks, Node/HTTP tests, the five browser/axe scenarios and the OpenNext Cloudflare build. Local browser startup remained unavailable, as recorded above; GitHub CI supplied the browser verification. Subsequent parser range/scale/boundary guards require their own current-main CI run; the live Worker has not been redeployed by this follow-up.
+[Run 46609204978](https://github.com/dinamsingh/poromptwar/actions/runs/46609204978) completed successfully on `c75e88d`. Both unit and release jobs passed, including formatting, lint, TypeScript, coverage, dependency audit, PostgreSQL 17 migration checks, Node/HTTP tests, the five browser/axe scenarios and the OpenNext Cloudflare build. Local browser startup remained unavailable, as recorded above; GitHub CI supplied the browser verification. The subsequent parser guards passed [run 46610376379](https://github.com/dinamsingh/poromptwar/actions/runs/46610376379) on `710aff1`: 138 Node tests, five Playwright scenarios, PostgreSQL migration checks, and the Cloudflare build passed. CI coverage was 95.87% lines and 90.51% branches. The live Worker has not been confirmed redeployed by this follow-up.

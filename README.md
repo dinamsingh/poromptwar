@@ -17,6 +17,8 @@ OfferTrust helps candidates and recruiters check recruitment offer letters again
 
 The public demo uses fictional candidates and organizations. No credentials are required. Its server accepts only the bundled synthetic PDF fixtures.
 
+**Account clarification:** The role tabs are fictional demo personas, not real shared login accounts. The separate `/account` page implements Supabase email/password signup and sign-in when configured; an email-confirmed candidate account was historically tested, but no reusable judge account or credentials have been verified or provided. Hosted private-upload end-to-end validation remains open. The latest repository changes are not confirmed deployed to the live Worker.
+
 1. Choose **Try demo → Verify original**. The original ₹12,00,000 letter matches its issuer record; retrying produces the same receipt.
 2. As **Recruiter**, request access using the candidate's code. As **Candidate**, grant only CTC. The recruiter response contains only the consented fields.
 3. Revoke the grant and read again. Future disclosure is denied.
