@@ -312,6 +312,63 @@ test("public /verify and /account routes pass WCAG 2.1 AA axe-core and functiona
   await expectZeroAxeViolations(page, "Account [desktop]");
 });
 
+test("review queue, transparency and notifications are real pages reachable from navigation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try demo" }).click();
+  await page
+    .getByRole("button", { name: "Verify original", exact: true })
+    .click();
+  await expect(page.locator(".submission")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Reviewer Demo admin", exact: true })
+    .click();
+
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Review queue", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Evidence first. Human decisions." }),
+  ).toBeVisible();
+  await expect(page.locator(".reviewcard")).toHaveCount(1);
+  await expectZeroAxeViolations(page, "Review queue [desktop]");
+
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Transparency", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "A clearer view of opportunity." }),
+  ).toBeVisible();
+  await expect(page.locator(".analyticsgrid")).toContainText("Neem Labs");
+  await expect(page.getByText("k-anonymity")).toBeVisible();
+  await expectZeroAxeViolations(page, "Transparency [desktop]");
+
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Notifications", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "What changed, for this role only." }),
+  ).toBeVisible();
+  await expect(page.locator(".notifications")).toBeVisible();
+  await expectZeroAxeViolations(page, "Notifications [desktop]");
+
+  // The candidate persona is gated out of the queue with a switch offer.
+  await page
+    .getByRole("button", { name: "Candidate Asha", exact: true })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Workspace navigation" })
+    .getByRole("link", { name: "Review queue", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Switch to Reviewer" }),
+  ).toBeVisible();
+});
+
 test("private account displays the saved receipt, supported figures and quotes after upload (mocked auth/API)", async ({
   page,
 }) => {

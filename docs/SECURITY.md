@@ -75,6 +75,19 @@ permission)` throws the same `Denied` error as the old `requireRole` and
   (request/read only, no document access). Proven by
   `tests/permissions.test.ts` (6 tests: matrix completeness, per-role
   `can()`, denied combinations, wiring regression).
+- **Dedicated demo pages and their API routes (2 Dec 2026):**
+  `GET /api/review` enforces `submission.review` (reviewer, issuer) before
+  returning the role-gated view — a candidate or recruiter gets `403`, and
+  the `/review` page offers a persona switch instead of leaking the queue.
+  `GET /api/transparency` has no role gate because its aggregates are
+  k-anonymity suppressed by construction (groups below five distinct
+  candidates never publish); the candidate comparison is included only for
+  the candidate role, matching `view()`. `GET /api/notifications` filters
+  by recipient role, so one persona never sees another's notifications.
+  Mutations (review, mark-read, role switch) still go through the existing
+  permission-gated `/api/demo` actions. Proven by
+  `tests/review-routes.test.ts` (4 tests) and the Playwright navigation
+  test, which also checks the candidate gate on the live page.
 
 ## Deterministic verdict engine (advisory only)
 

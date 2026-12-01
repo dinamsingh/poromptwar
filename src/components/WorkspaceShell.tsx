@@ -1,6 +1,9 @@
 import Link from "next/link";
 import {
+  BarChart3,
+  Bell,
   ChevronRight,
+  ClipboardList,
   FileCheck2,
   RefreshCw,
   ScanLine,
@@ -10,6 +13,38 @@ import {
 import type { Role } from "@/lib/types";
 import { ROLES, type ActFn } from "./view-types";
 
+export type WorkspaceNav =
+  | "workspace"
+  | "verify"
+  | "account"
+  | "review"
+  | "transparency"
+  | "notifications";
+
+const NAV_ITEMS: {
+  id: WorkspaceNav;
+  href: string;
+  label: string;
+  icon: typeof FileCheck2;
+}[] = [
+  { id: "workspace", href: "/", label: "Offer workspace", icon: FileCheck2 },
+  { id: "review", href: "/review", label: "Review queue", icon: ClipboardList },
+  {
+    id: "transparency",
+    href: "/transparency",
+    label: "Transparency",
+    icon: BarChart3,
+  },
+  {
+    id: "notifications",
+    href: "/notifications",
+    label: "Notifications",
+    icon: Bell,
+  },
+  { id: "verify", href: "/verify", label: "Public verify", icon: ScanLine },
+  { id: "account", href: "/account", label: "Account", icon: User },
+];
+
 export function WorkspaceShell({
   role,
   hasData,
@@ -17,6 +52,7 @@ export function WorkspaceShell({
   account,
   accountRoleLabel,
   act,
+  activeNav = "workspace",
   children,
 }: {
   role: Role;
@@ -28,6 +64,7 @@ export function WorkspaceShell({
   } | null;
   accountRoleLabel: string;
   act: ActFn;
+  activeNav?: WorkspaceNav;
   children: React.ReactNode;
 }) {
   return (
@@ -51,21 +88,22 @@ export function WorkspaceShell({
         </div>
         <div className="navlabel">WORKSPACE</div>
         <nav aria-label="Workspace navigation" className="navlist">
-          <Link className="navitem active" href="/" aria-current="page">
-            <FileCheck2 size={18} aria-hidden="true" />
-            Offer workspace
-            <ChevronRight size={14} aria-hidden="true" />
-          </Link>
-          <Link className="navitem" href="/verify">
-            <ScanLine size={18} aria-hidden="true" />
-            Public verify
-            <ChevronRight size={14} aria-hidden="true" />
-          </Link>
-          <Link className="navitem" href="/account">
-            <User size={18} aria-hidden="true" />
-            Account
-            <ChevronRight size={14} aria-hidden="true" />
-          </Link>
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeNav === item.id;
+            return (
+              <Link
+                key={item.id}
+                className={`navitem${active ? " active" : ""}`}
+                href={item.href}
+                {...(active ? { "aria-current": "page" as const } : {})}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {item.label}
+                <ChevronRight size={14} aria-hidden="true" />
+              </Link>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <div className="smallshield">

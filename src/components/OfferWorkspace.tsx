@@ -260,7 +260,10 @@ export function OfferWorkspace() {
             {data?.aiConfigured
               ? "Live AI configured"
               : "AI key absent · manual review available"}{" "}
-            · <Link href="/verify">Public verify</Link>
+            · <Link href="/verify">Public verify</Link> ·{" "}
+            <Link href="/review">Review queue</Link> ·{" "}
+            <Link href="/transparency">Transparency</Link> ·{" "}
+            <Link href="/notifications">Notifications</Link>
           </span>
         </footer>
       </main>
