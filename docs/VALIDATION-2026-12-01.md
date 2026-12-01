@@ -22,7 +22,7 @@ The local HTTP tests run with an isolated scratch SQLite directory. The server a
 
 ## Behaviors added and checked
 
-- Five pay-evidence regression tests cover unknown versus explicit monthly/annual periods, lakh/crore conversion, zero pay, conflicting repeated terms, ambiguous multi-figure/multi-field quotes, unsafe numeric values, salary ranges, malformed grouping, unsupported million/billion scales, one-time bonuses and unsupported provider claims. No model call is made by these tests.
+- Five pay-evidence regression tests cover unknown versus explicit monthly/annual periods, lakh/crore conversion, zero pay, conflicting repeated terms, ambiguous multi-figure/multi-field quotes, unsafe numeric values, salary ranges, malformed grouping, unsupported numeric scales and currency-token boundary errors, one-time bonuses and unsupported provider claims. No model call is made by these tests.
 - Five private-persistence regressions use the real Supabase SDK with an in-memory HTTP double: normalized retry, concurrent unique-conflict winner recovery, storage cleanup after known constraint failure, lookup outage, lost insert response, role denial and byte/digest mismatch. This is not a real hosted multi-connection race test.
 - The private account refreshes saved submissions after upload, displays the actual receipt/status and renders source quotes plus annual arithmetic. The new browser scenario mocks auth/API responses; even a CI pass will validate UI behavior rather than hosted Supabase storage/sign-in.
 - Candidate role checks precede multipart processing and protect the persistence function. Existing RLS boundaries remain unchanged. No database migration is required by this follow-up.
@@ -34,3 +34,7 @@ No new Worker deploy was performed during this follow-up. Automatic approval rev
 A GitHub push is not proof of Worker deployment. Confirm Cloudflare account authorization and deploy the reviewed source separately, then use authorized fictional identities to validate private upload, saved receipt/readback and storage access. Do not copy/reset production data to create a test environment.
 
 Still open: full private issuer/reviewer/consent interfaces, hosted authenticated end-to-end checks, hosted scanned-PDF OCR, a fresh provider call with proven extraction provenance, an independent adversarial corpus, complex pay-table/equity reconciliation, signing-key history, independent audit checkpoints and manual screen-reader testing. Private audit writes remain best effort. Storage cleanup is compensating action, not a distributed transaction. No next-round score, rank or competitor superiority is asserted.
+
+## Hosted CI evidence for the main change
+
+[Run 46609204978](https://github.com/dinamsingh/poromptwar/actions/runs/46609204978) completed successfully on `c75e88d`. Both unit and release jobs passed, including formatting, lint, TypeScript, coverage, dependency audit, PostgreSQL 17 migration checks, Node/HTTP tests, the five browser/axe scenarios and the OpenNext Cloudflare build. Local browser startup remained unavailable, as recorded above; GitHub CI supplied the browser verification. Subsequent parser range/scale/boundary guards require their own current-main CI run; the live Worker has not been redeployed by this follow-up.

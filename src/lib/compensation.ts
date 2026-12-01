@@ -10,7 +10,7 @@ const LABEL: Record<PayField, RegExp> = {
 const NONRECURRING =
   /\b(?:joining|sign[ -]?on|one[ -]?time|equity|rsu|stock)\b/i;
 const MONEY =
-  /(?:INR|₹|Rs\.?)\s*([\d,]+(?:\.\d+)?)(?:\s*(crores?|cr\b|lakhs?|lacs?|lpa\b))?/gi;
+  /(?:\bINR\b|₹|\bRs\.?)\s*([\d,]+(?:\.\d+)?)(?:\s*(crores?|cr\b|lakhs?|lacs?|lpa\b))?/gi;
 
 function periodOf(text: string): "year" | "month" | null {
   const annual = ANNUAL.test(text),
@@ -31,7 +31,7 @@ export function supportedPayTerm(quote: string, text: string, field: PayField) {
   // truncate e.g. "INR 12 million" to twelve rupees or keep a range's low end.
   const tail = quote.slice(figure.index! + figure[0].length);
   if (
-    /^\s*(?:[-–—/]\s*(?:INR|₹|Rs\.?)?\s*\d|(?:to|million|billion)\b)/i.test(
+    /^\s*(?:[-–—/]\s*(?:INR|₹|Rs\.?)?\s*\d|(?:to|millions?|billions?|thousands?|hundreds?|mn|bn|k|m)\b|[eE][+-]?\d|%)/i.test(
       tail,
     )
   )

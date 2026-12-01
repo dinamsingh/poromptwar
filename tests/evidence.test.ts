@@ -209,6 +209,11 @@ test("pay normalization: multiple amounts and one-time bonus cannot masquerade a
   );
   for (const line of [
     "CTC INR 12 million per annum",
+    "CTC INR 12 thousand per annum",
+    "CTC INR 12k per annum",
+    "CTC INR 1e6 per annum",
+    "CTC INR 12% per annum",
+    "Total CTC offers 1200000 per annum",
     "CTC INR 12,3,4 per annum",
     "CTC INR 1200000-1800000 per annum",
     "CTC INR 12 lakh to 18 lakh per annum",
