@@ -18,7 +18,20 @@ function periodOf(text: string): "year" | "month" | null {
   return annual === monthly ? null : annual ? "year" : "month";
 }
 
-export function supportedPayTerm(quote: string, text: string, field: PayField) {
+type PayTerm = { amount: number; period: "year" | "month"; annual: number };
+export function supportedPayTerm(
+  quote: string,
+  text: string,
+  field: PayField,
+): PayTerm | null {
+  return readPayTerm(quote, text, field, true);
+}
+function readPayTerm(
+  quote: string,
+  text: string,
+  field: PayField,
+  checkSourceContext: boolean,
+): PayTerm | null {
   if (!text.includes(quote) || !LABEL[field].test(quote)) return null;
   if (NONRECURRING.test(quote)) return null;
   if (Object.values(LABEL).filter((label) => label.test(quote)).length !== 1)
@@ -70,6 +83,14 @@ export function supportedPayTerm(quote: string, text: string, field: PayField) {
   if (!periods.length || periods.some((p) => !p || p !== periods[0]))
     return null;
   const period = periods[0]!;
+  // A provider may quote only a prefix, hiding a range or scale word.
+  // Validate the complete source line too; a longer context must support
+  // exactly the same amount and period. Check context only once to keep work bounded.
+  for (const line of checkSourceContext ? lines : []) {
+    if (line === quote) continue;
+    const full = readPayTerm(line, text, field, false);
+    if (!full || full.amount !== amount || full.period !== period) return null;
+  }
   const annual = period === "month" ? amount * 12 : amount;
   if (!Number.isSafeInteger(annual)) return null;
   return { amount, period, annual };

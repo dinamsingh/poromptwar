@@ -235,6 +235,17 @@ test("live evidence uses the same quote-bound amount and period checks as fallba
     localEvidence("CTC includes fixed pay INR 1,200,000 per annum").ctc,
     null,
   );
+  for (const text of [
+    "Total CTC INR 12 million per annum",
+    "Total CTC INR 12 lakh per annum",
+    "Total CTC INR 12-18 per annum",
+    "Total CTC INR 12 fixed pay INR 10 per annum",
+  ]) {
+    assert.throws(
+      () => validatedCtc("Total CTC INR 12", text, 12, "year"),
+      text,
+    );
+  }
   const quote = "Total CTC INR 100,000 per month";
   assert.equal(validatedCtc(quote, quote, 100000, "month").ctc, 1200000);
   assert.throws(() => validatedCtc(quote, quote, 100000, "year"));
