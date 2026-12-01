@@ -34,8 +34,24 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Build production app
+        run: npm run build
+
+      # The coverage suite includes real-HTTP route tests
+      # (tests/review-routes.test.ts fetches localhost:3000), so the
+      # production server must be up before the coverage check runs.
       - name: Run unit coverage check
-        run: npm run coverage:check
+        run: |
+          npm start &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          npm run coverage:check
 
       - name: Dependency vulnerability audit
         run: npm audit --omit=dev --audit-level=high
