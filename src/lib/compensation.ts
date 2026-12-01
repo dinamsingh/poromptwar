@@ -27,6 +27,21 @@ export function supportedPayTerm(quote: string, text: string, field: PayField) {
   // A quote with several figures cannot establish which number labels this field.
   if (figures.length !== 1) return null;
   const figure = figures[0];
+  // A range or unsupported scale is not a single annual figure. Do not
+  // truncate e.g. "INR 12 million" to twelve rupees or keep a range's low end.
+  const tail = quote.slice(figure.index! + figure[0].length);
+  if (
+    /^\s*(?:[-–—/]\s*(?:INR|₹|Rs\.?)?\s*\d|(?:to|million|billion)\b)/i.test(
+      tail,
+    )
+  )
+    return null;
+  if (
+    !/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?$/.test(
+      figure[1],
+    )
+  )
+    return null;
   const multiplier = /^(?:cr|crore)/i.test(figure[2] ?? "")
     ? 10000000
     : figure[2]

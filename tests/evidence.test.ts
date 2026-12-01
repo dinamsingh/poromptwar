@@ -207,6 +207,14 @@ test("pay normalization: multiple amounts and one-time bonus cannot masquerade a
     localEvidence("Total CTC INR 999999999999999999 per annum").ctc,
     null,
   );
+  for (const line of [
+    "CTC INR 12 million per annum",
+    "CTC INR 12,3,4 per annum",
+    "CTC INR 1200000-1800000 per annum",
+    "CTC INR 12 lakh to 18 lakh per annum",
+  ]) {
+    assert.equal(localEvidence(line).ctc, null, line);
+  }
   assert.throws(() =>
     validatedCtc(
       "CTC INR 1,200,000 fixed INR 1,000,000 per annum",
