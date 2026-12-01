@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  PrivateSubmissionList,
+  type PrivateSubmission,
+} from "@/components/candidate/PrivateSubmissionList";
 
 type Account = {
   enabled?: boolean;
@@ -18,7 +22,8 @@ type PrivateWorkspace = {
     verification: string;
     lifecycle: string;
   }[];
-  submissions?: { id: string; reference: string; verification: string }[];
+  submissions?: PrivateSubmission[];
+  error?: string;
   audit?: { id: string; action: string; outcome: string }[];
 };
 
@@ -47,7 +52,11 @@ export default function AccountPage() {
       setAccount(data);
       if (data.user) {
         const priv = await fetch("/api/private", { cache: "no-store" });
-        if (priv.ok) setWorkspace(await priv.json());
+        setWorkspace(
+          priv.ok
+            ? await priv.json()
+            : { error: "Private workspace could not be loaded. Please retry." },
+        );
       } else {
         setWorkspace(null);
       }
@@ -63,7 +72,13 @@ export default function AccountPage() {
         setAccount(data);
         if (data.user) {
           const priv = await fetch("/api/private", { cache: "no-store" });
-          if (priv.ok) setWorkspace(await priv.json());
+          setWorkspace(
+            priv.ok
+              ? await priv.json()
+              : {
+                  error: "Private workspace could not be loaded. Please retry.",
+                },
+          );
         }
       })
       .catch(() =>
@@ -108,8 +123,9 @@ export default function AccountPage() {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Private upload failed.");
       setNote(
-        `Analyzed ${data.reference} · SHA-256 ${String(data.digest).slice(0, 14)}… · ${data.evidence?.source ?? "Reviewed"}`,
+        `Saved ${data.reference} · ${data.verification} · receipt ${data.submissionId} · ${data.evidence?.source ?? "Manual review"}`,
       );
+      await loadAccount();
     } catch (e) {
       setFailed(true);
       setNote(e instanceof Error ? e.message : "Private upload failed.");
@@ -155,32 +171,42 @@ export default function AccountPage() {
             )}
             <div className="holding-box">
               <h2>Private RLS Workspace</h2>
+              {workspace?.error && <p role="alert">{workspace.error}</p>}
               <p className="small-note muted">
                 Offers: {workspace?.offers?.length ?? 0} · Submissions:{" "}
                 {workspace?.submissions?.length ?? 0} · Audit events:{" "}
                 {workspace?.audit?.length ?? 0}
               </p>
-              <label htmlFor="private-ref">Offer reference</label>
-              <input
-                id="private-ref"
-                value={pdfRef}
-                onChange={(e) => setPdfRef(e.target.value)}
-              />
-              <label htmlFor="private-pdf" className="field-gap">
-                Inspect private offer PDF (up to 3 MiB)
-              </label>
-              <input
-                id="private-pdf"
-                type="file"
-                accept="application/pdf,.pdf"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadPrivatePdf(f);
-                  e.target.value = "";
-                }}
-              />
+              {account.profile?.role === "candidate" && (
+                <>
+                  <label htmlFor="private-ref">Offer reference</label>
+                  <input
+                    id="private-ref"
+                    value={pdfRef}
+                    onChange={(e) => setPdfRef(e.target.value)}
+                  />
+                  <label htmlFor="private-pdf" className="field-gap">
+                    Submit private offer PDF (up to 3 MiB)
+                  </label>
+                  <input
+                    id="private-pdf"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    disabled={busy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void uploadPrivatePdf(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </>
+              )}
             </div>
+            {workspace && !workspace.error && (
+              <PrivateSubmissionList
+                submissions={workspace.submissions ?? []}
+              />
+            )}
             <div className="actions btn-gap">
               <button disabled={busy} onClick={() => submit("signout")}>
                 Sign out

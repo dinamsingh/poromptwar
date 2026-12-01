@@ -161,8 +161,7 @@ and the regression test that now guards it.
    and no INSERT policy exists for authenticated users; ownership
    (`candidate_id` = the signed-in user) is enforced in code, and a
    storage failure returns 503 instead of a partial success. The
-   decision logic is proven by `tests/private-submission.test.ts` (4
-   tests). Live end-to-end persistence (real Supabase Auth + upload) is
+   decision logic is checked by `tests/private-submission.test.ts`, including the race/failure follow-up. Live end-to-end persistence (real Supabase Auth + upload) is
    still unverified — it needs a signed-in session, not a demo cookie.
 
 ## Cryptographic Integrity, Forensics, and Headers
@@ -243,7 +242,7 @@ and the regression test that now guards it.
 `tests/security.test.ts` (23 tests), `tests/forensics.test.ts` (13 tests),
 `tests/permissions.test.ts` (6 tests), `tests/verdict.test.ts` (15 tests),
 `tests/verify-security.test.ts` (5 tests), `tests/verify-digest.test.ts`
-(4 tests), `tests/private-submission.test.ts` (4 tests), and
+(4 tests), `tests/private-submission.test.ts` (9 tests), and
 `tests/ground-truth.test.ts` (9 tests) prove security invariants and
 denials: role self-assignment forbidden, revoked/expired consent returns
 "Consent required", consent bound to one offer id, cross-issuer review
@@ -251,8 +250,7 @@ denied, appeals limited to the affected subject, lifecycle and case
 transitions outside the allowed map denied, wrong request codes create no
 access, health endpoint reports AI as configured only for Groq, zero-PII
 public `/api/verify` responses, HMAC tamper detection, and closed
-`/api/private` `503` guard. Total suite: 128 Node tests +
-4 Playwright E2E/axe suites (see [README.md](../README.md)).
+`/api/private` `503` guard. Latest local suite: 138 Node tests passed. The browser suite now has five scenarios; see the [current validation record](VALIDATION-2026-12-01.md) for executed results and environment limits.
 
 ## Not implemented (stated plainly)
 
@@ -273,3 +271,9 @@ public `/api/verify` responses, HMAC tamper detection, and closed
   submission row + review action, wired 1 Dec 2026) is deployed but its
   live end-to-end run with a real signed-in session is still unverified, so
   genuine-document launch stays gated in `synthetic-only` mode.
+
+## Private upload and evidence hardening follow-up
+
+Private uploads now require the database candidate role before PDF/provider work and again at the persistence boundary. The byte digest is rechecked; references are normalized. Database uniqueness conflicts recover the saved canonical receipt across workers, and only a losing request's new object is cleaned up. Known constraint failures clean up their unused object. Ambiguous transport failures retain potentially referenced bytes; cleanup failures need an operator retry. Storage and SQL are not a distributed transaction, and private audit inserts remain best effort.
+
+Local and model-derived annual compensation use the same quote-bound checks. An unrelated annual figure does not establish another field's period, ambiguous multi-figure quotes are unsupported, and one-time bonuses are not recurring variable pay. Unknown fields remain null. The private receipt UI exposes saved status, quotes and arithmetic only through existing session/RLS-scoped reads; this does not authorize a recruiter to inspect documents. In-memory SDK doubles test persistence failure/race behavior, not real hosted transaction isolation.

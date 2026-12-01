@@ -10,6 +10,7 @@ import { extractDocumentText } from "@/lib/ocr";
 import {
   reviewPrivateSubmission,
   savePrivateSubmission,
+  requirePrivateCandidate,
 } from "@/lib/private-submission";
 import { Denied } from "@/lib/domain";
 
@@ -77,7 +78,8 @@ export async function GET() {
       .limit(25),
     auth.db
       .from("submitted_documents")
-      .select("id,reference,digest,verification,reason,created_at")
+      .select("id,reference,digest,verification,reason,created_at,evidence")
+      .order("created_at", { ascending: false })
       .limit(25),
     auth.db
       .from("consent_grants")
@@ -116,10 +118,14 @@ export async function POST(req: NextRequest) {
   if (!auth) return privateJson({ error: "Authentication required." }, 401);
 
   try {
+    const multipart = req.headers
+      .get("content-type")
+      ?.includes("multipart/form-data");
+    if (multipart) await requirePrivateCandidate(auth.db, auth.user.id);
     const raw = await readBoundedBody(req, MAX_PDF_BODY);
     if (!raw) return privateJson({ error: "PDF exceeds 3 MiB limit." }, 413);
 
-    if (req.headers.get("content-type")?.includes("multipart/form-data")) {
+    if (multipart) {
       const form = await new Response(new Uint8Array(raw), {
         headers: { "content-type": req.headers.get("content-type")! },
       }).formData();

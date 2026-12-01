@@ -46,7 +46,7 @@ automatically by `tests/verify-security.test.ts`):
 - `npm test` — Node tests (domain, security, forensics, HTTP, Postgres RLS,
   evidence, live-config, onboarding, shared-store, verify-security, DNS,
   HMAC, ground-truth, OCR).
-- `npm run test:e2e` — 4 Playwright suites (desktop + mobile + tablet + axe
+- `npm run test:e2e` — 5 Playwright scenarios (desktop + mobile + tablet + axe
   across landing, 5 workspace roles, `/verify`, and `/account`).
 - `npm run cf:build` — OpenNext Cloudflare Workers build.
 - `npm audit --omit=dev --audit-level=high` in CI (unit job).
@@ -65,7 +65,7 @@ automatically by `tests/verify-security.test.ts`):
 ## Known rough edges
 
 - CI runs two jobs (`unit` + `release` with a real Postgres 17 service);
-  the release job's first GitHub Actions run is unverified until it happens.
+  the latest source must be checked on its own GitHub Actions run.
   Postgres integration tests also execute against local PGlite.
 - `src/lib/domain.ts` and `src/lib/types.ts` report low standalone line coverage
   in Node's test runner because pure type definitions and barrel re-exports

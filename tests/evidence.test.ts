@@ -120,3 +120,111 @@ test("validateEvidence rejects unsupported evidence (amount without a quote)", (
     ),
   );
 });
+
+import { localEvidence } from "../src/lib/evidence";
+
+const unknownTerm = { amount: null, currency: null, period: null, quote: null };
+const validatedCtc = (
+  quote: string,
+  text: string,
+  amount: number,
+  period: "month" | "year",
+) =>
+  validateEvidence(
+    {
+      ctc: { amount, currency: "INR", period, quote },
+      fixed: unknownTerm,
+      variable: unknownTerm,
+    },
+    text,
+  );
+
+test("pay normalization: unknown period stays unknown; monthly annualizes; lakh units retain precision", () => {
+  assert.equal(localEvidence("Total CTC INR 1,200,000").ctc, null);
+  assert.equal(localEvidence("Fixed pay INR 80,000 per month").fixed, 960000);
+  assert.equal(localEvidence("Total CTC INR 12.5 lakh per annum").ctc, 1250000);
+  assert.equal(
+    localEvidence("Total CTC INR 1.2 crore per annum").ctc,
+    12000000,
+  );
+  assert.equal(localEvidence("Variable pay INR 0 per annum").variable, 0);
+});
+
+test("pay normalization: another field's annual period cannot turn unknown pay into annual pay", () => {
+  const text =
+    "Fixed pay INR 80,000 per month\nTotal CTC INR 1,200,000\nVariable pay INR 100,000 per annum";
+  const e = localEvidence(text);
+  assert.equal(e.fixed, 960000);
+  assert.equal(e.ctc, null);
+  assert.equal(e.variable, 100000);
+  assert.throws(() =>
+    validatedCtc("Total CTC INR 1,200,000", text, 1200000, "year"),
+  );
+});
+
+test("pay normalization: document-wide amounts header is explicit support but conflicting periods fail closed", () => {
+  assert.equal(
+    localEvidence("Fixed pay INR 100,000\nAll amounts per month.").fixed,
+    1200000,
+  );
+  assert.equal(
+    localEvidence("Total CTC INR 1,000\nAll amounts per month and per year.")
+      .ctc,
+    null,
+  );
+  assert.equal(
+    localEvidence("Total CTC INR 1,000 per month or per annum").ctc,
+    null,
+  );
+  assert.equal(
+    localEvidence(
+      "Total CTC INR 1,000 per month\nTotal CTC INR 1,000 per annum",
+    ).ctc,
+    null,
+  );
+  assert.equal(
+    localEvidence(
+      "Total CTC INR 1,000 per annum\nTotal CTC INR 2,000 per annum",
+    ).ctc,
+    null,
+  );
+});
+
+test("pay normalization: multiple amounts and one-time bonus cannot masquerade as recurring variable pay", () => {
+  assert.equal(
+    localEvidence("CTC INR 1,200,000 fixed INR 1,000,000 per annum").ctc,
+    null,
+  );
+  assert.equal(
+    localEvidence("Joining bonus INR 100,000 per annum").variable,
+    null,
+  );
+  assert.equal(
+    localEvidence("One-time performance bonus INR 100,000 per annum").variable,
+    null,
+  );
+  assert.equal(
+    localEvidence("Total CTC INR 999999999999999999 per annum").ctc,
+    null,
+  );
+  assert.throws(() =>
+    validatedCtc(
+      "CTC INR 1,200,000 fixed INR 1,000,000 per annum",
+      "CTC INR 1,200,000 fixed INR 1,000,000 per annum",
+      1200000,
+      "year",
+    ),
+  );
+});
+
+test("live evidence uses the same quote-bound amount and period checks as fallback", () => {
+  assert.equal(
+    localEvidence("CTC includes fixed pay INR 1,200,000 per annum").ctc,
+    null,
+  );
+  const quote = "Total CTC INR 100,000 per month";
+  assert.equal(validatedCtc(quote, quote, 100000, "month").ctc, 1200000);
+  assert.throws(() => validatedCtc(quote, quote, 100000, "year"));
+  assert.throws(() => validatedCtc(quote, quote, 200000, "month"));
+  assert.throws(() => validatedCtc(quote, "Different source", 100000, "month"));
+});

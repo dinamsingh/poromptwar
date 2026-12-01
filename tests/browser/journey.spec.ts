@@ -311,3 +311,67 @@ test("public /verify and /account routes pass WCAG 2.1 AA axe-core and functiona
   await page.goto("/account");
   await expectZeroAxeViolations(page, "Account [desktop]");
 });
+
+test("private account displays the saved receipt, supported figures and quotes after upload (mocked auth/API)", async ({
+  page,
+}) => {
+  let saved = false;
+  const submission = {
+    id: "fictional-receipt-1",
+    reference: "OT-PRIVATE-1001",
+    verification: "Pending Verification",
+    reason: "Human review is required; no fraud decision has been made.",
+    evidence: {
+      source: "Local text • manual review",
+      ctc: 1200000,
+      fixed: 1000000,
+      variable: 200000,
+      quotes: ["Total CTC INR 1,200,000 per annum"],
+      note: "Explicit period checked. This is not a live model result.",
+    },
+  };
+  await page.route("**/api/auth", (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        user: { id: "fictional-candidate", email: "candidate@example.test" },
+        profile: { role: "candidate", request_code: "fictional-code" },
+      },
+    }),
+  );
+  await page.route("**/api/private", async (route) => {
+    if (route.request().method() === "POST") {
+      saved = true;
+      await route.fulfill({
+        json: {
+          submissionId: submission.id,
+          reference: submission.reference,
+          verification: submission.verification,
+          evidence: submission.evidence,
+        },
+      });
+    } else
+      await route.fulfill({
+        json: { offers: [], submissions: saved ? [submission] : [], audit: [] },
+      });
+  });
+  await page.goto("/account");
+  await page
+    .getByLabel("Submit private offer PDF (up to 3 MiB)")
+    .setInputFiles("fixtures/issuer-original.pdf");
+  await expect(page.getByRole("status")).toContainText("Saved OT-PRIVATE-1001");
+  await expect(
+    page.getByRole("region", { name: "Saved private submissions" }),
+  ).toContainText(submission.id);
+  await expect(
+    page.getByText("Fixed + recurring variable pay equals the stated CTC."),
+  ).toBeVisible();
+  await page.getByText("Source quotes for review").click();
+  await expect(page.getByRole("blockquote")).toContainText(
+    submission.evidence.quotes[0],
+  );
+  await expectZeroAxeViolations(
+    page,
+    "private saved receipt and evidence (mocked session)",
+  );
+});

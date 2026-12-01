@@ -552,8 +552,9 @@ test("EML, scam rules, crypto, HTTP, compensationText, cache LRU, and cohort edg
   assert.ok(extractedText.includes("950,000"));
   assert.equal(extractedText.includes("asha@neemlabs.example"), false);
   assert.equal(
-    localEvidence("Cost to company INR 950,000\nPerformance bonus Rs 50,000")
-      .variable,
+    localEvidence(
+      "Cost to company INR 950,000 per annum\nPerformance bonus Rs 50,000 per annum",
+    ).variable,
     50_000,
   );
   await assert.rejects(() =>

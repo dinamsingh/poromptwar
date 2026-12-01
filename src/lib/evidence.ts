@@ -2,6 +2,7 @@ import { getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { sha256Hex } from "./crypto";
 import type { Evidence } from "./types";
+import { localPayValue, supportedPayTerm } from "./compensation";
 
 const COMP_LINE_RE =
   /^(?:Annual compensation|Fixed pay|Variable pay|Total cost|Total CTC|Base salary|Basic pay|Gross (?:pay|salary)|Bonus|All amounts)/i;
@@ -53,18 +54,13 @@ export function localEvidence(
   text: string,
   note = "No model key configured. Local text extraction is shown for human review; this is not a live AI result.",
 ): Evidence {
-  const pick = (label: RegExp) => {
-    const line = text.split("\n").find((s) => label.test(s));
-    const n = line?.match(/(?:INR|₹|Rs\.?)\s*([\d,]+)/i)?.[1];
-    return n ? Number(n.replaceAll(",", "")) : null;
-  };
   return {
     source: "Local text • manual review",
-    ctc: pick(/^(?:Total cost|Total CTC|Annual CTC|Cost to company)/i),
-    fixed: pick(/^(?:Fixed pay|Base salary|Basic pay|Fixed)/i),
-    variable: pick(/^(?:Variable pay|Variable|Bonus|Performance bonus)/i),
+    ctc: localPayValue(text, "ctc"),
+    fixed: localPayValue(text, "fixed"),
+    variable: localPayValue(text, "variable"),
     quotes: text.split("\n").filter((s) => /(?:INR|₹|Rs\.?)/i.test(s)),
-    note,
+    note: `${note} Figures require a supported period; explicit monthly figures are annualized ×12. Missing or ambiguous terms stay unknown.`,
   };
 }
 
@@ -75,36 +71,6 @@ const term = z.object({
   quote: z.string().nullable(),
 });
 const output = z.object({ ctc: term, fixed: term, variable: term });
-
-const ANNUAL_RE = /\b(annual|per year|yearly|per annum|p\.?a\.?)\b/i;
-const MONTHLY_RE = /\b(monthly|per month|p\.?m\.?)\b/i;
-
-function resolvePeriodSupport(
-  quote: string,
-  text: string,
-  period: "year" | "month",
-): boolean {
-  const quoteHasAnnual = ANNUAL_RE.test(quote);
-  const quoteHasMonthly = MONTHLY_RE.test(quote);
-  if (quoteHasAnnual && quoteHasMonthly) return false;
-  if (quoteHasAnnual) return period === "year";
-  if (quoteHasMonthly) return period === "month";
-
-  const lines = text.split("\n");
-  const matchedLine = lines.find((line) => line.includes(quote));
-  if (matchedLine) {
-    const lineAnnual = ANNUAL_RE.test(matchedLine);
-    const lineMonthly = MONTHLY_RE.test(matchedLine);
-    if (lineAnnual && lineMonthly) return false;
-    if (lineAnnual) return period === "year";
-    if (lineMonthly) return period === "month";
-  }
-
-  const docAnnual = lines.some((l) => ANNUAL_RE.test(l));
-  const docMonthly = lines.some((l) => MONTHLY_RE.test(l));
-  if (docAnnual && docMonthly) return false;
-  return period === "year" ? docAnnual : docMonthly;
-}
 
 export function validateEvidence(raw: unknown, text: string): Evidence {
   const result = output.parse(raw);
@@ -124,18 +90,11 @@ export function validateEvidence(raw: unknown, text: string): Evidence {
       !t.period
     )
       throw new Error("Unsupported evidence.");
-    const label =
-      key === "ctc"
-        ? /CTC|total cost|annual compensation/i
-        : key === "fixed"
-          ? /fixed|base|basic/i
-          : /variable|bonus/i;
-    const number = t.quote.match(/(?:INR|₹|Rs\.?)\s*([\d,]+(?:\.\d+)?)/i);
+    const supported = supportedPayTerm(t.quote, text, key);
     if (
-      !label.test(t.quote) ||
-      !number ||
-      Number(number[1].replaceAll(",", "")) !== t.amount ||
-      !resolvePeriodSupport(t.quote, text, t.period)
+      !supported ||
+      supported.amount !== t.amount ||
+      supported.period !== t.period
     )
       throw new Error("Quote does not support normalized amount.");
     values[key] = t.period === "month" ? t.amount * 12 : t.amount;
@@ -198,8 +157,10 @@ export async function extractEvidence(text: string): Promise<Evidence> {
   if (!process.env.GROQ_API_KEY) return localEvidence(text);
   try {
     return await extractWithGroq(text);
-  } catch (error) {
-    console.error("Groq extraction failed; falling back to local text.", error);
+  } catch {
+    console.warn(
+      "Groq extraction unavailable; using local text for manual review.",
+    );
     return localEvidence(text, MODEL_UNAVAILABLE_NOTE);
   }
 }
